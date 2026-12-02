@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { X } from 'lucide-react'
 import { ipc } from '../lib/ipc'
+import { t } from '../lib/i18n'
+import { useLang } from '../lib/useLang'
 import styles from './Toast.module.css'
 
 const AUTO_DISMISS_MS = 3000
@@ -20,6 +22,11 @@ const AUTO_DISMISS_MS = 3000
 export default function Toast() {
   const [showKey, setShowKey] = useState(0)
   const [hidden, setHidden] = useState(false)
+  // Re-read on every show. This window is prewarmed and reused, so a language
+  // read once at mount would be whatever it was at startup for the rest of the
+  // session — and this is the one prose-bearing window a user sees after every
+  // capture, so a stale one is seen constantly.
+  const lang = useLang(showKey)
   const timerRef = useRef<number | null>(null)
 
   const clearTimer = useCallback(() => {
@@ -79,8 +86,8 @@ export default function Toast() {
     >
       <img className={styles.appIcon} src="/icon.png" alt="" />
       <div className={styles.textCol}>
-        <span className={styles.title}>Copied to clipboard!</span>
-        <span className={styles.sub}>Click here if you want to edit</span>
+        <span className={styles.title}>{t('toastCopied', lang)}</span>
+        <span className={styles.sub}>{t('toastClickToEdit', lang)}</span>
       </div>
       <button className={styles.closeBtn} onClick={handleDismiss} title="Dismiss">
         <X size={13} strokeWidth={2} />
