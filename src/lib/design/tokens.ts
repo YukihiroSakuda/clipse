@@ -74,9 +74,16 @@ export function findVarReferences(
  */
 export function findColorLiterals(css: string): Array<{ literal: string; line: number }> {
   const clean = stripComments(css)
-  const pattern = /#[0-9a-f]{3,8}(?![0-9a-z])|%23[0-9a-f]{3,8}(?![0-9a-z])|rgba?\([^)]*\)/gi
+  // The rgba() alternative allows one level of nesting so that
+  // `rgba(var(--x-rgb), 0.3)` is matched whole rather than truncated at the
+  // first `)` — and is then dropped, because an rgba() built from a custom
+  // property is the token system working, not a literal. Without that, every
+  // one of the 83 channel-triplet uses reported itself as a defect.
+  const pattern =
+    /#[0-9a-f]{3,8}(?![0-9a-z])|%23[0-9a-f]{3,8}(?![0-9a-z])|rgba?\((?:[^()]|\([^()]*\))*\)/gi
   const out: Array<{ literal: string; line: number }> = []
   for (const m of clean.matchAll(pattern)) {
+    if (m[0].includes('var(')) continue
     out.push({ literal: m[0], line: lineOf(clean, m.index) })
   }
   return out

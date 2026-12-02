@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 import { contrastRatio, flattenOver, parseColor } from './contrast'
-import { findVarReferences, parseTokenBlock } from './tokens'
+import { findColorLiterals, findVarReferences, parseTokenBlock, stripComments } from './tokens'
 
 /**
  * The design audit: the checks that hold the shipping stylesheets to the
@@ -15,14 +15,15 @@ import { findVarReferences, parseTokenBlock } from './tokens'
  */
 
 export type ModuleSource = { file: string; css: string }
+export type TsxSource = { file: string; code: string }
 
 const GLOBALS = join('src', 'styles', 'globals.css')
 
-function walk(dir: string, out: string[]): string[] {
+function walk(dir: string, suffix: string, out: string[]): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) walk(full, out)
-    else if (entry.name.endsWith('.module.css')) out.push(full)
+    if (entry.isDirectory()) walk(full, suffix, out)
+    else if (entry.name.endsWith(suffix)) out.push(full)
   }
   return out
 }
@@ -33,14 +34,22 @@ function walk(dir: string, out: string[]): string[] {
  * `file` is repo-relative with forward slashes whatever the platform, so a
  * failure names the same path on Windows as it does in CI.
  */
-export function readDesignSources(root: string): { globals: string; modules: ModuleSource[] } {
-  const files = walk(join(root, 'src'), []).sort()
+export function readDesignSources(root: string): {
+  globals: string
+  modules: ModuleSource[]
+  tsx: TsxSource[]
+} {
+  const rel = (f: string) => relative(root, f).split(sep).join('/')
   return {
     globals: readFileSync(join(root, GLOBALS), 'utf8'),
-    modules: files.map((f) => ({
-      file: relative(root, f).split(sep).join('/'),
-      css: readFileSync(f, 'utf8'),
-    })),
+    modules: walk(join(root, 'src'), '.module.css', [])
+      .sort()
+      .map((f) => ({ file: rel(f), css: readFileSync(f, 'utf8') })),
+    // TSX is read because several components set custom properties from inline
+    // styles, which a CSS-only audit cannot see.
+    tsx: walk(join(root, 'src'), '.tsx', [])
+      .sort()
+      .map((f) => ({ file: rel(f), code: readFileSync(f, 'utf8') })),
   }
 }
 
@@ -154,6 +163,79 @@ export function auditContrastFloors(
       if (ratio < floor) {
         out.push({ token, against: surface, ratio: Math.round(ratio * 100) / 100, floor })
       }
+    }
+  }
+  return out
+}
+
+/**
+ * Colour literals that may stay, keyed by the file allowed to hold them.
+ *
+ * Keyed by literal rather than by line number: the substitution work that
+ * emptied these files moves every line, so a line-keyed allowlist would be
+ * stale before it was first run.
+ *
+ * Only two things earn a place here. A scrim or outline that sits over
+ * arbitrary pixels — a capture thumbnail, a pinned screenshot, a colour the
+ * user picked — where there is no known background and therefore no contrast
+ * to hold to. And one literal inside a `data:image/svg+xml` URI, where a custom
+ * property cannot be interpolated at all; tokenising that one means rebuilding
+ * the control around mask-image, which is JSX work and does not belong in the
+ * low-risk half of this pass.
+ */
+export const LITERAL_ALLOWLIST: Record<string, string[]> = {
+  // Swatch outlines drawn over whatever colour the user picked, and the
+  // fallback inside `var(--swatch, #888)` for the frame before React supplies
+  // one — a token there would be a token for "no colour chosen yet".
+  'src/components/Toolbar.module.css': [
+    'rgba(255, 255, 255, 0.85)',
+    'rgba(0, 0, 0, 0.4)',
+    '#888',
+  ],
+  // `.editHintOverlay`: white text on a scrim, both over a capture thumbnail.
+  'src/routes/Gallery.module.css': ['#fff', 'rgba(0, 0, 0, 0.55)'],
+  // The floating toolbar sits on the pinned image itself.
+  'src/routes/Pin.module.css': ['rgba(16, 16, 20, 0.72)'],
+  // stroke='%23888' inside a background-image data URI.
+  'src/routes/Recorder.module.css': ['%23888'],
+}
+
+/**
+ * Every colour literal in the module stylesheets that no token covers.
+ *
+ * `globals.css` is not audited — it is where the literals belong.
+ */
+export function auditColorLiterals(
+  modules: ModuleSource[],
+  allowlist: Record<string, string[]>,
+): Array<{ file: string; line: number; literal: string }> {
+  const out: Array<{ file: string; line: number; literal: string }> = []
+  for (const { file, css } of modules) {
+    const allowed = allowlist[file] ?? []
+    for (const { literal, line } of findColorLiterals(css)) {
+      if (!allowed.includes(literal)) out.push({ file, line, literal })
+    }
+  }
+  return out
+}
+
+/**
+ * Every `font-size` set in raw pixels.
+ *
+ * There were 28 — 17 at 10px and 7 at 9px, with no token to reach for, plus
+ * four that bypassed a token holding their exact value. The sizes themselves
+ * did not change; only where they come from.
+ */
+export function auditFontSizeLiterals(
+  modules: ModuleSource[],
+): Array<{ file: string; line: number; size: string }> {
+  const out: Array<{ file: string; line: number; size: string }> = []
+  for (const { file, css } of modules) {
+    const clean = stripComments(css)
+    for (const m of clean.matchAll(/font-size:\s*(\d+(?:\.\d+)?px)/g)) {
+      let line = 1
+      for (let i = 0; i < m.index; i++) if (clean.charCodeAt(i) === 10) line++
+      out.push({ file, line, size: m[1] })
     }
   }
   return out

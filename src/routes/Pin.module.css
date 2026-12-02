@@ -69,15 +69,15 @@
   padding: 0 5px;
   border-radius: 4px;
   color: var(--color-accent);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   border: 1px solid transparent;
   transition: background var(--t-fast), border-color var(--t-fast);
 }
 
 .toolBtn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(var(--color-white-rgb), 0.16);
+  border-color: rgba(var(--color-white-rgb), 0.25);
 }
 
 .toolBtn:disabled {

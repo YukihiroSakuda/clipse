@@ -61,7 +61,6 @@
      border" and got used as one, on controls that then had no visible edge. */
   --color-border:        rgba(255, 255, 255, 0.40);  /* 3.13:1 on the hovered surface */
   --color-divider:       rgba(255, 255, 255, 0.09);  /* decorative separators only */
-  --color-border-subtle: var(--color-divider);       /* retired name; see Task 5 */
   --color-border-strong: rgba(255, 255, 255, 0.52);  /* 4.17:1 */
 
   /* Text — three tiers plus disabled, each with a stated job. The figures are
@@ -78,13 +77,16 @@
      tiers merged; the name is kept so ~40 references need not change at once.
      New code uses --color-text-secondary. */
   --color-text-muted:    var(--color-text-secondary);
-  /* Disabled controls ONLY, which WCAG exempts from contrast. This replaces
-     --color-text-faint, whose failure was its name as much as its 1.88:1:
-     "faint" invited use for anything de-emphasized, including live placeholder
-     text and the gallery's pending-thumbnail icon, neither of which is
-     disabled. Those move to --color-text-secondary. */
+  /* Disabled controls ONLY, which WCAG exempts from contrast.
+     This replaces the token previously named "faint", whose failure was its
+     name as much as its 1.88:1: the name invited use for anything
+     de-emphasized, and when every one of its 17 sites was checked, NONE was a
+     disabled control — they were placeholder text, empty-state icons, a
+     spinner, the gallery's pending-thumbnail icon. All of those moved to
+     --color-text-secondary. Nothing uses this token yet: disabled controls in
+     this app are styled with opacity, not a colour. It is declared so the job
+     has a home when one of them wants a colour. */
   --color-text-disabled: #54768F;
-  --color-text-faint:    var(--color-text-disabled); /* retired name; see Task 5 */
 
   /* Accent — brighter than the original #00C8E8, which read as dull/
      low-contrast against the near-black panels; same hue, more lightness so
@@ -93,6 +95,21 @@
   --color-accent-hover: #06B6D4;
   --color-accent-dim:   rgba(34, 211, 238, 0.12);
   --color-accent-alt:   #00FF88;
+
+  /* Channel triplets. CSS cannot build an rgba() from a hex custom property,
+     and ~70 of the module-CSS literals were nothing but an existing token's
+     colour at a different alpha — the accent at nine alphas, the danger red at
+     eight. The channels are the token; `rgba(var(--x-rgb), α)` is the usage. */
+  --color-white-rgb:  255, 255, 255;
+  --color-black-rgb:  0, 0, 0;
+  --color-panel-rgb:  20, 20, 20;
+  --color-accent-rgb: 34, 211, 238;
+  --color-danger-rgb: 255, 59, 59;
+
+  /* The hover tint, named. SURFACES in src/lib/design/audit.ts derives its
+     fourth surface (#3F3F3F) from this over --color-surface, which is why
+     every token is measured against it. */
+  --color-hover: rgba(var(--color-white-rgb), 0.08);
 
   /* Semantic */
   --color-success: #00FF88;  /* 7.85:1 */
@@ -247,11 +264,11 @@ input, textarea {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--color-white-rgb), 0.14);
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-faint);
+  background: rgba(var(--color-white-rgb), 0.28);
 }
 
 /* ===== Focus ===== */

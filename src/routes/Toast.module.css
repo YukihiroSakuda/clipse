@@ -72,7 +72,7 @@
 
 .closeBtn:hover {
   color: var(--color-text-primary);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-hover);
 }
 
 @keyframes toast-in {

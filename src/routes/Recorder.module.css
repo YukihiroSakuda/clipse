@@ -38,9 +38,9 @@
 }
 
 .closeBtn:hover {
-  background: rgba(255, 59, 59, 0.12);
+  background: rgba(var(--color-danger-rgb), 0.12);
   color: var(--color-danger);
-  border-color: rgba(255, 59, 59, 0.3);
+  border-color: rgba(var(--color-danger-rgb), 0.3);
 }
 
 .body {
@@ -174,7 +174,7 @@
   display: flex;
   gap: 2px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
   padding: 2px;
 }
@@ -203,7 +203,7 @@
   height: 28px;
   padding: 0 var(--sp-2);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
@@ -240,12 +240,12 @@
   align-items: center;
   gap: 3px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--color-text-muted);
   background: var(--color-surface);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
 }
 
 /* ── Record / Stop buttons ── */
@@ -265,7 +265,7 @@
 }
 
 .recBtn {
-  color: #fff;
+  color: var(--color-text-primary);
   background: var(--color-danger);
 }
 
@@ -313,7 +313,7 @@
 
 .fmtBadge {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--color-accent);
   background: var(--color-accent-dim);
   padding: 2px 6px;
@@ -322,7 +322,7 @@
 
 /* ── Messages ── */
 .message {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   color: var(--color-text-muted);
   overflow: hidden;
@@ -335,15 +335,15 @@
 }
 
 .hint {
-  font-size: 10px;
-  color: var(--color-text-faint);
+  font-size: var(--fs-2xs);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
 }
 
 /* Hint shown while recording: the screenshot hotkey also stops the recording. */
 .stopKeyHint {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-medium);
   color: var(--color-text-muted);
   text-align: center;
@@ -358,5 +358,5 @@
 }
 
 .minimized .stopKeyHint {
-  font-size: 9px;
+  font-size: var(--fs-3xs);
 }

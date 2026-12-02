@@ -89,6 +89,21 @@ describe('findColorLiterals', () => {
   it('does not mistake a CSS id selector or a unit for a colour', () => {
     expect(findColorLiterals('#root { width: 100px; z-index: 60; }')).toEqual([])
   })
+
+  // The channel-triplet pattern the token system uses: an rgba() built from a
+  // custom property is the fix, not the defect. Matching only up to the first
+  // `)` reported all 83 of them as literals the moment they were introduced.
+  it('does not report an rgba() built from a token', () => {
+    expect(findColorLiterals('.a { color: rgba(var(--color-accent-rgb), 0.3); }')).toEqual([])
+    expect(findColorLiterals('.a { box-shadow: 0 0 0 1px rgba(var(--color-black-rgb), 0.5); }')).toEqual([])
+  })
+
+  it('still reports a literal sitting next to a tokenised one', () => {
+    const found = findColorLiterals(
+      '.a { color: rgba(var(--color-white-rgb), 0.4); background: rgba(1, 2, 3, 0.5); }',
+    )
+    expect(found.map((f) => f.literal)).toEqual(['rgba(1, 2, 3, 0.5)'])
+  })
 })
 
 describe('stripComments', () => {

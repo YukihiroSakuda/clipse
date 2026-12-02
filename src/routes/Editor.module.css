@@ -34,7 +34,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #FBBF24;
+  background: var(--color-warning);
   flex-shrink: 0;
 }
 
@@ -92,7 +92,7 @@
   width: 1px;
   height: 16px;
   margin: 0 var(--sp-2);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--color-white-rgb), 0.14);
   flex-shrink: 0;
 }
 
@@ -131,7 +131,7 @@
 /* Neutral white on hover, not the accent — hover only says "interactive";
    the accent is reserved for primary and toggled-on buttons below. */
 .hBtn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-hover);
   border-color: var(--color-border);
   color: var(--color-text-primary);
 }
@@ -144,13 +144,13 @@
 /* Toggled on (the OCR panel is open). */
 .hBtnActive {
   background: var(--color-accent-dim);
-  border-color: rgba(34, 211, 238, 0.3);
+  border-color: rgba(var(--color-accent-rgb), 0.3);
   color: var(--color-accent);
 }
 
 /* Save / Copy — what most edits end with. */
 .hBtnPrimary {
-  border-color: rgba(34, 211, 238, 0.35);
+  border-color: rgba(var(--color-accent-rgb), 0.35);
   color: var(--color-accent);
 }
 
@@ -163,8 +163,8 @@
 /* Delete and Close: red only on hover, so neither sits at the weight of
    Save or Copy at rest. */
 .hBtnDanger:hover:not(:disabled) {
-  background: rgba(255, 59, 59, 0.12);
-  border-color: rgba(255, 59, 59, 0.3);
+  background: rgba(var(--color-danger-rgb), 0.12);
+  border-color: rgba(var(--color-danger-rgb), 0.3);
   color: var(--color-danger);
 }
 
@@ -180,7 +180,7 @@
   padding: 0 var(--sp-4);
   height: 34px;
   background: var(--color-panel);
-  border-bottom: 1px solid rgba(255, 80, 80, 0.3);
+  border-bottom: 1px solid rgba(var(--color-danger-rgb), 0.3);
   flex-shrink: 0;
 }
 
@@ -232,7 +232,7 @@
   border-radius: 3px;
   opacity: 0.55;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--fs-3xs);
   line-height: 12px;
 }
 
@@ -246,8 +246,8 @@
 /* Below the close confirm's buttons: the arrow/Enter/Esc scheme has no icon
    of its own, so it's spelled out once in words instead of guessed at. */
 .confirmHint {
-  font-size: 10px;
-  color: var(--color-text-faint);
+  font-size: var(--fs-2xs);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
   letter-spacing: 0.02em;
 }
@@ -260,7 +260,7 @@
   color: var(--color-danger) !important;
 }
 .iconBtnConfirmDelete:hover {
-  background: rgba(255, 59, 59, 0.2) !important;
+  background: rgba(var(--color-danger-rgb), 0.2) !important;
   color: var(--color-danger) !important;
 }
 
@@ -268,7 +268,7 @@
 .confirmBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 11, 15, 0.72);
+  background: rgba(var(--color-panel-rgb), 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -285,7 +285,7 @@
   background: var(--color-panel);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(34, 211, 238, 0.08);
+  box-shadow: 0 24px 64px rgba(var(--color-black-rgb), 0.7), 0 0 0 1px rgba(var(--color-accent-rgb), 0.08);
   max-width: 320px;
   text-align: center;
 }
@@ -385,7 +385,7 @@
   flex-direction: column;
   border-left: 1px solid var(--color-border);
   background: var(--color-surface);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  box-shadow: -8px 0 24px rgba(var(--color-black-rgb), 0.35);
 }
 
 /* Copy confirmation, centred over the panel rather than over the window like
@@ -402,12 +402,12 @@
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-lg);
   background: var(--color-panel);
-  border: 1px solid rgba(34, 211, 238, 0.45);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.45);
   color: var(--color-accent);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   letter-spacing: 0.03em;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(var(--color-black-rgb), 0.5);
   pointer-events: none;
   animation: ocrCopiedIn 120ms ease;
 }
@@ -425,7 +425,7 @@
   justify-content: space-between;
   padding: var(--sp-2) var(--sp-3);
   font-size: var(--fs-xs);
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(var(--color-white-rgb), 0.82);
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
   font-family: var(--font-mono);
@@ -461,7 +461,7 @@
 .ocrSpinner {
   margin: auto;
   color: var(--color-accent);
-  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.35));
+  filter: drop-shadow(0 0 10px rgba(var(--color-accent-rgb), 0.35));
 }
 
 /* A textarea, not a <pre>: the transcription is editable. Chromeless until
@@ -485,13 +485,13 @@
   transition: background var(--t-fast), border-color var(--t-fast);
 }
 .ocrText::placeholder {
-  color: var(--color-text-faint);
+  color: var(--color-text-secondary);
 }
 .ocrText:hover {
-  border-color: var(--color-border-subtle);
+  border-color: var(--color-divider);
 }
 .ocrText:focus {
-  border-color: rgba(34, 211, 238, 0.3);
+  border-color: rgba(var(--color-accent-rgb), 0.3);
   background: var(--color-panel-hover);
 }
 
@@ -503,13 +503,13 @@
   background: var(--color-panel-hover);
   color: var(--color-text-muted);
   text-align: center;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
   transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
   flex-shrink: 0;
   font-family: var(--font-mono);
   letter-spacing: 0.03em;
 }
 .ocrCopyBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--color-border-subtle);
+  background: var(--color-hover);
+  border-color: var(--color-divider);
 }

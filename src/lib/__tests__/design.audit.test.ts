@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  auditColorLiterals,
   auditContrastFloors,
+  auditFontSizeLiterals,
   auditUndefinedVars,
+  LITERAL_ALLOWLIST,
   readDesignSources,
   SURFACES,
   TOKEN_FLOORS,
@@ -125,5 +128,47 @@ describe('typeface', () => {
     const css = stripComments(readDesignSources(process.cwd()).globals)
     for (const w of [400, 500, 600, 700])
       expect(css).toMatch(new RegExp(`font-weight:\\s*${w}\\b`))
+  })
+})
+
+describe('literals', () => {
+  it('module CSS carries no colour literal outside the allowlist', () => {
+    const { modules } = readDesignSources(process.cwd())
+    expect(auditColorLiterals(modules, LITERAL_ALLOWLIST)).toEqual([])
+  })
+
+  it('allowlists only what cannot be a token', () => {
+    // Scrims over arbitrary image or user-chosen colour, where contrast is
+    // indeterminate by construction, and one literal inside a data URI, where
+    // a custom property cannot be interpolated at all.
+    expect(Object.keys(LITERAL_ALLOWLIST).sort()).toEqual([
+      'src/components/Toolbar.module.css',
+      'src/routes/Gallery.module.css',
+      'src/routes/Pin.module.css',
+      'src/routes/Recorder.module.css',
+    ])
+  })
+
+  it('module CSS sets no font-size in raw pixels', () => {
+    const { modules } = readDesignSources(process.cwd())
+    expect(auditFontSizeLiterals(modules)).toEqual([])
+  })
+
+  it('no longer references the retired token names anywhere', () => {
+    const { globals, modules } = readDesignSources(process.cwd())
+    for (const src of [globals, ...modules.map((m) => m.css)]) {
+      expect(src).not.toContain('--color-text-faint')
+      expect(src).not.toContain('--color-border-subtle')
+    }
+  })
+
+  it('no TSX inline style reaches for a retired token', () => {
+    // Gallery.tsx and Editor.tsx set custom properties from inline styles, which
+    // the CSS-only audit cannot see — including the thumb:null placeholder.
+    const { tsx } = readDesignSources(process.cwd())
+    for (const { file, code } of tsx) {
+      expect(code, file).not.toContain('--color-text-faint')
+      expect(code, file).not.toContain('--color-border-subtle')
+    }
   })
 })

@@ -581,11 +581,11 @@ export default function Gallery() {
       <main className={styles.main}>
         {loading ? (
           <div className={styles.empty}>
-            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-faint)', animation: 'spin 1s linear infinite' }} />
+            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-secondary)', animation: 'spin 1s linear infinite' }} />
           </div>
         ) : captures.length === 0 ? (
           <div className={styles.empty}>
-            <FolderOpen size={36} strokeWidth={1} style={{ color: 'var(--color-text-faint)' }} />
+            <FolderOpen size={36} strokeWidth={1} style={{ color: 'var(--color-text-secondary)' }} />
             <p className={styles.emptyText}>No captures yet</p>
             <p className={styles.emptyHint}>Press PrintScreen to capture</p>
             <button className={styles.emptyBtn} onClick={handleNewCapture} title="New capture">
@@ -595,7 +595,7 @@ export default function Gallery() {
           </div>
         ) : visibleCaptures.length === 0 ? (
           <div className={styles.empty}>
-            <Search size={32} strokeWidth={1} style={{ color: 'var(--color-text-faint)' }} />
+            <Search size={32} strokeWidth={1} style={{ color: 'var(--color-text-secondary)' }} />
             <p className={styles.emptyText}>No matches</p>
             <p className={styles.emptyHint}>Try a different filter or search term</p>
           </div>

@@ -19,7 +19,7 @@
   pointer-events: none;
   white-space: pre;
   font-family: "Inter", system-ui, sans-serif;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
   /* Always overridden inline (textEditFont.lineHeight, AnnotationCanvas.tsx)
      to match the canvas commit's own `lineH = fontSize * 1.25` exactly —
@@ -33,13 +33,13 @@
 
 .textInput {
   position: absolute;
-  background: rgba(26, 26, 26, 0.55);
+  background: rgba(var(--color-panel-rgb), 0.55);
   border: 1px dashed var(--color-accent);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-1);
-  color: #fff;
+  color: var(--color-text-primary);
   font-family: "Inter", system-ui, sans-serif;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
   /* See .textMeasure's own comment — always overridden inline. */
   line-height: 1.25;
@@ -61,7 +61,7 @@
      real line break. Without this, that soft-wrap looks committed while
      typing and then "vanishes" the instant it's confirmed. */
   white-space: pre;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.6);
+  text-shadow: 0 1px 4px rgba(var(--color-black-rgb), 0.9), 0 0 10px rgba(var(--color-black-rgb), 0.6);
   caret-color: var(--color-accent);
   transform: translate(-2px, -2px);
   z-index: 10;
@@ -69,10 +69,10 @@
 
 .numberInput {
   position: absolute;
-  background: rgba(26, 26, 26, 0.85);
+  background: rgba(var(--color-panel-rgb), 0.85);
   border: 1px dashed var(--color-accent);
   box-shadow: var(--shadow-1);
-  color: #fff;
+  color: var(--color-text-primary);
   font-family: "Inter", system-ui, sans-serif;
   font-weight: 700;
   text-align: center;
@@ -97,8 +97,8 @@
   transform: translateX(-50%);
   display: flex;
   gap: 4px;
-  background: rgba(26, 26, 26, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(var(--color-panel-rgb), 0.9);
+  border: 1px solid rgba(var(--color-white-rgb), 0.1);
   border-radius: var(--radius-lg);
   padding: 4px;
   box-shadow: var(--shadow-1);
@@ -114,24 +114,24 @@
   padding: 0 12px;
   border: none;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--color-white-rgb), 0.06);
   color: var(--color-text-muted);
   font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
 }
 .cropActionBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(var(--color-white-rgb), 0.12);
 }
 .cropActionPrimary {
   background: var(--color-accent);
-  color: #0f1117;
+  color: var(--color-panel);
   font-weight: 600;
 }
 .cropActionPrimary:hover {
   background: var(--color-accent);
   filter: brightness(1.08);
-  color: #0f1117;
+  color: var(--color-panel);
 }
 
 /* ── Picker tool: color chip following the cursor ── */
@@ -140,13 +140,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(26, 26, 26, 0.85);
+  background: rgba(var(--color-panel-rgb), 0.85);
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
   font-family: var(--font-mono);
   padding: 3px 8px;
   border-radius: var(--radius-full);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(var(--color-white-rgb), 0.16);
   pointer-events: none;
   white-space: nowrap;
   letter-spacing: 0.02em;
@@ -156,7 +156,7 @@
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(var(--color-white-rgb), 0.25);
   flex-shrink: 0;
 }
 
@@ -166,13 +166,13 @@
   bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(26, 26, 26, 0.85);
+  background: rgba(var(--color-panel-rgb), 0.85);
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
   font-family: var(--font-mono);
   padding: 3px 10px;
   border-radius: var(--radius-full);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(var(--color-white-rgb), 0.16);
   pointer-events: none;
   white-space: nowrap;
   letter-spacing: 0.02em;
@@ -187,7 +187,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: 4px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(var(--color-black-rgb), 0.5);
   display: flex;
   flex-direction: column;
 }
@@ -213,7 +213,7 @@
 
 .ctxKey {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--color-text-muted);
 }
 
@@ -224,7 +224,7 @@
 }
 
 .ctxDanger:hover {
-  background: rgba(255, 59, 59, 0.12);
+  background: rgba(var(--color-danger-rgb), 0.12);
   color: var(--color-danger);
 }
 
@@ -235,8 +235,8 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  background: rgba(26, 26, 26, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(var(--color-panel-rgb), 0.85);
+  border: 1px solid rgba(var(--color-white-rgb), 0.18);
   border-radius: var(--radius-sm);
   padding: 2px;
 }
@@ -254,7 +254,7 @@
 }
 
 .zoomBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--color-white-rgb), 0.1);
 }
 
 .zoomPct {

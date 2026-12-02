@@ -1575,7 +1575,7 @@ export default function Editor() {
               onPanChange={setPan}
             />
           ) : (
-            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-faint)', animation: 'spin 1s linear infinite' }} />
+            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-secondary)', animation: 'spin 1s linear infinite' }} />
           )}
         </div>
 
