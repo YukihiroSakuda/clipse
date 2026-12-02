@@ -12,3 +12,6 @@ src-tauri/gen/
 *.key
 updater.key*
 
+
+# Regenerated on demand by `npm run ui:shots`; attach to the PR, do not commit.
+scripts/ui-harness/shots/
