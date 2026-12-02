@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { Camera, Check, Copy, Edit3, Film, Folder, FolderOpen, Image as ImageIcon, LayoutGrid, Link2, Loader2, Pencil, Pin as PinIcon, Play, Search, Star, Trash2, X } from 'lucide-react'
 import { ipc, thumbUrl } from '../lib/ipc'
+import { truncateMiddle } from '../lib/truncate'
 import type { CaptureEntry, ReadyThumb } from '../lib/ipc'
 import { useStore } from '../lib/store'
 import { usePrintScreenKey } from '../lib/usePrintScreenKey'
@@ -19,6 +20,19 @@ const GRID_COLUMNS = 4
  *  drag starts immediately, large enough that a click with an unsteady hand
  *  still selects instead of launching a file drag. */
 const DRAG_THRESHOLD = 5
+
+/** How many characters of a filename a card shows before the middle is cut.
+ *
+ *  Every capture is `clipse_YYMMDD_HHMMSS.png`, so the only part that tells one
+ *  from another is the tail — which is exactly what `text-overflow: ellipsis`
+ *  throws away, leaving twelve cards reading alike. Sized for the ~146px a card
+ *  gives the name at `--fs-xs` in a monospace face; the full name stays in the
+ *  `title`, and CSS still clips as a backstop if the estimate is generous.
+ *
+ *  Kept a little under what fits: when CSS clipping does kick in the card shows
+ *  two ellipses, one from here and one from `text-overflow`, which reads worse
+ *  than either alone. */
+const FILENAME_CHARS = 20
 
 export default function Gallery() {
   const { captures, setCaptures, applyReadyThumbs } = useStore()
@@ -480,6 +494,9 @@ export default function Gallery() {
       {/* ── Filter / search bar ── */}
       {!loading && captures.length > 0 && (
         <div className={styles.filterBar}>
+          {/* Both filters are segmented controls of the same shape, so without
+              a rule between them the six pills read as one control. */}
+          <div className={styles.filterGroups}>
           <div className={styles.typeToggle}>
             <button
               className={`${styles.typeBtn} ${typeFilter === 'all' ? styles.typeActive : ''}`}
@@ -506,6 +523,7 @@ export default function Gallery() {
               <span className={styles.typeCount}>{videoCount}</span>
             </button>
           </div>
+          <div className={styles.filterSep} />
           <div className={styles.typeToggle}>
             <button
               className={`${styles.typeBtn} ${importantFilter === 'all' ? styles.typeActive : ''}`}
@@ -530,6 +548,7 @@ export default function Gallery() {
               Other
               <span className={styles.typeCount}>{otherCount}</span>
             </button>
+          </div>
           </div>
           <div className={styles.searchBox}>
             <Search size={13} strokeWidth={1.5} className={styles.searchIcon} />
@@ -702,7 +721,7 @@ export default function Gallery() {
                       ) : (
                         <div className={styles.filenameRow}>
                           <span className={styles.cardFilename} title={entry.filename}>
-                            {entry.filename}
+                            {truncateMiddle(entry.filename, FILENAME_CHARS)}
                           </span>
                           <button
                             className={styles.renameBtn}

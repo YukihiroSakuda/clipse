@@ -632,3 +632,21 @@
   background: rgba(var(--color-danger-rgb), 0.2) !important;
   color: var(--color-danger) !important;
 }
+
+/* The two segmented filters, as one group with a rule between them. They are
+   the same shape and sat adjacent, so six pills read as one control and
+   neither filter's extent was visible. */
+.filterGroups {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.filterSep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 0;
+  background: var(--color-divider);
+  flex-shrink: 0;
+}
