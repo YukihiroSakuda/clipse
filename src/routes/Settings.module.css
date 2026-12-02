@@ -58,6 +58,17 @@
   gap: var(--sp-2);
 }
 
+/* One block per section, rather than one bordered card per row. The page used
+   to be a stack of single-row boxes with hints floating between them, so rows
+   that belong to the same setting group read as unrelated and the hint read as
+   a peer of the row it explains. */
+.sectionBody {
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
 .sectionTitle {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
@@ -75,14 +86,17 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--sp-3) var(--sp-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  transition: border-color var(--t-fast);
+  transition: background var(--t-fast);
+}
+
+/* A rule between settings, not a box around each. The first child never gets
+   one, so a section does not open with a stray line. */
+.sectionBody > * + .row {
+  border-top: 1px solid var(--color-divider);
 }
 
 .row:hover {
-  border-color: var(--color-border);
+  background: var(--color-hover);
 }
 
 .label {
@@ -144,11 +158,14 @@
 }
 
 /* ── Hint text ── */
+/* Inside the block, under the row it explains, and visibly subordinate to it
+   — a hint is not a peer of the setting it describes. */
 .hint {
   font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-  padding-left: var(--sp-2);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
+  padding: 0 var(--sp-4) var(--sp-3);
+  margin-top: calc(var(--sp-2) * -1);
 }
 
 /* ── Directory control ── */
