@@ -341,7 +341,7 @@
 }
 
 .hexCopied {
-  color: var(--color-accent);
+  color: var(--color-success);
 }
 
 /* ── Active color swatch (opens the palette popup) ── */
@@ -358,8 +358,14 @@
   transition: transform 80ms, box-shadow var(--t-fast);
 }
 
-.colorTrigger:hover {
-  transform: scale(1.1);
+/* Hover growth, guarded. globals.css zeroes transition *duration* under
+   prefers-reduced-motion, which makes a scale() snap to its new size rather
+   than not happen — the opposite of what the query asks for. The border and
+   z-index changes stay outside: they are not motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .colorTrigger:hover {
+    transform: scale(1.1);
+  }
 }
 
 .colorTriggerOpen {
@@ -380,9 +386,14 @@
 }
 
 .familySwatch:hover {
-  transform: scale(1.4);
   z-index: 1;
   border-color: rgba(var(--color-white-rgb), 0.35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .familySwatch:hover {
+    transform: scale(1.4);
+  }
 }
 
 /* Every other swatch reads as a distinct square against the dark popup on
@@ -478,9 +489,14 @@
 }
 
 .shadeSwatch:hover {
-  transform: scale(1.2);
   z-index: 1;
   border-color: rgba(var(--color-white-rgb), 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shadeSwatch:hover {
+    transform: scale(1.2);
+  }
 }
 
 .shadeActive {

@@ -47,7 +47,7 @@
 .title {
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-family: var(--font-mono);
@@ -89,7 +89,7 @@
 .sectionTitle {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   padding-bottom: var(--sp-1);

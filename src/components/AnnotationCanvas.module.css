@@ -260,7 +260,7 @@
 .zoomPct {
   font-size: var(--fs-xs);
   font-family: var(--font-mono);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   padding: 2px 7px;
   min-width: 44px;
   text-align: right;

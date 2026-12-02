@@ -68,7 +68,7 @@
   height: 22px;
   padding: 0 5px;
   border-radius: 4px;
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   border: 1px solid transparent;
@@ -105,7 +105,7 @@
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   background: rgba(16, 16, 20, 0.72);
   border: 1px solid transparent;
   cursor: nwse-resize;

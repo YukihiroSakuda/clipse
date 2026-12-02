@@ -156,8 +156,8 @@
 
 .hBtnPrimary:hover:not(:disabled) {
   background: var(--color-accent-dim);
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
 }
 
 /* Delete and Close: red only on hover, so neither sits at the weight of
@@ -402,8 +402,9 @@
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--radius-lg);
   background: var(--color-panel);
-  border: 1px solid rgba(var(--color-accent-rgb), 0.45);
-  color: var(--color-accent);
+  /* A confirmation, not an active control — the semantic colour, not the accent. */
+  border: 1px solid rgba(var(--color-success-rgb), 0.45);
+  color: var(--color-success);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   letter-spacing: 0.03em;

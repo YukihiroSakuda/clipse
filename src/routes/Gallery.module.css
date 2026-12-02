@@ -23,7 +23,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   flex: 1;
   min-width: 0;
 }
@@ -121,7 +121,7 @@
 }
 .headerBtn:hover {
   background: var(--color-panel-hover);
-  color: var(--color-accent);
+  color: var(--color-text-primary);
 }
 
 
@@ -499,7 +499,7 @@
 
 .renameBtn:hover {
   background: var(--color-accent-dim);
-  color: var(--color-accent);
+  color: var(--color-text-primary);
 }
 
 /* ── Inline rename ── */
@@ -578,7 +578,7 @@
 
 .iconBtn:hover {
   background: var(--color-panel-hover);
-  color: var(--color-accent);
+  color: var(--color-text-primary);
 }
 
 .iconBtnFavorite {
@@ -617,7 +617,7 @@
 }
 
 .iconBtnCopied {
-  color: var(--color-accent) !important;
+  color: var(--color-success);
 }
 
 .iconBtnCancel:hover {

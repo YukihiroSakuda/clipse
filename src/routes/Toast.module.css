@@ -19,7 +19,7 @@
 
 .card:hover {
   background: var(--color-panel-hover);
-  border-color: var(--color-accent);
+  border-color: var(--color-border-strong);
 }
 
 /* Applied while the window is (about to be) hidden, so the reused window's

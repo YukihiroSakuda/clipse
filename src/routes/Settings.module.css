@@ -21,7 +21,7 @@
   font-weight: var(--fw-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
 }
 
@@ -61,7 +61,7 @@
 .sectionTitle {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-family: var(--font-mono);
@@ -174,7 +174,7 @@
 
 .smallBtn:hover {
   color: var(--color-text-primary);
-  border-color: var(--color-accent);
+  border-color: var(--color-border-strong);
 }
 
 /* ── Update section ──
@@ -198,7 +198,7 @@
 
 .btn:not(:disabled):hover {
   color: var(--color-text-primary);
-  border-color: var(--color-accent);
+  border-color: var(--color-border-strong);
 }
 
 .btn:disabled {
@@ -252,7 +252,7 @@
 .sliderVal {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   min-width: 24px;
   text-align: right;
 }
@@ -317,7 +317,7 @@
 }
 
 .shortcutBtn:hover {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-strong);
   background: var(--color-panel-hover);
 }
 
@@ -333,7 +333,7 @@
 }
 
 .shortcutBtn:hover .shortcutEditIcon {
-  color: var(--color-accent);
+  color: var(--color-text-primary);
 }
 
 /* Recording: filled, pulsing, and captioned. The whole window is swallowing
@@ -348,7 +348,7 @@
 .shortcutPrompt {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
 }
 
 /* Blinking dot — the universally understood "recording now" marker, and the
@@ -390,7 +390,7 @@
    below never move as the state changes. */
 .shortcutRecHint {
   font-size: var(--fs-xs);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   padding-left: var(--sp-2);
 }
 

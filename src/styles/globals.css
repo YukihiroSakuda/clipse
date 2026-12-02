@@ -105,6 +105,7 @@
   --color-panel-rgb:  20, 20, 20;
   --color-accent-rgb: 34, 211, 238;
   --color-danger-rgb: 255, 59, 59;
+  --color-success-rgb: 0, 255, 136;
 
   /* The hover tint, named. SURFACES in src/lib/design/audit.ts derives its
      fourth surface (#3F3F3F) from this over --color-surface, which is why

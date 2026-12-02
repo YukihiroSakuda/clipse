@@ -172,3 +172,20 @@ describe('literals', () => {
     }
   })
 })
+
+describe('motion', () => {
+  it('no hover transform moves anything under prefers-reduced-motion', () => {
+    // globals.css zeroes transition and animation *duration* globally, which
+    // makes a `transform: scale()` on hover snap to its new size rather than
+    // not happen. Motion that must not occur has to be a property the query can
+    // neutralise, or be wrapped in `@media (prefers-reduced-motion: no-preference)`.
+    const { modules } = readDesignSources(process.cwd())
+    for (const m of modules) {
+      const outsideGuard = stripComments(m.css).replace(
+        /@media\s*\(\s*prefers-reduced-motion:\s*no-preference\s*\)\s*\{[\s\S]*?\n\}/g,
+        '',
+      )
+      expect(outsideGuard, m.file).not.toMatch(/:hover[^{]*\{[^}]*transform:\s*(translate|scale)/)
+    }
+  })
+})
