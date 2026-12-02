@@ -6,6 +6,7 @@ import {
   SURFACES,
   TOKEN_FLOORS,
 } from '../design/audit'
+import { parseTokenBlock, stripComments } from '../design/tokens'
 
 /**
  * The design gate. Unlike the rest of the suite these tests read the real
@@ -88,5 +89,41 @@ describe('contrast floors', () => {
     // would look like pure white and pass.
     const css = ':root { --color-border: rgba(255, 255, 255, 0.04); }'
     expect(auditContrastFloors(css).some((f) => f.token === 'color-border')).toBe(true)
+  })
+})
+
+describe('typeface', () => {
+  it('names a Japanese face in the UI stack and none in the tabular one', () => {
+    const { globals } = readDesignSources(process.cwd())
+    const t = parseTokenBlock(globals)
+    expect(t.get('font-ui')).toContain('BIZ UDGothic')
+    expect(t.get('font-ui')).toContain('JetBrains Mono')
+    // --font-mono is for columns that must line up, where no Japanese appears.
+    expect(t.get('font-mono')).not.toContain('BIZ UDGothic')
+  })
+
+  it('never ships font-display: swap, which would reflow the overlay at capture time', () => {
+    // Comment-stripped: globals.css documents *why* swap is forbidden, and the
+    // explanation naming the value must not itself trip the check.
+    const css = stripComments(readDesignSources(process.cwd()).globals)
+    expect(css).not.toMatch(/font-display:\s*swap/)
+    expect(css).toMatch(/font-display:\s*block/)
+  })
+
+  it('does not weaken the block period into optional or fallback', () => {
+    // `block` has a bounded (~3s) block period and then falls back on its own,
+    // so a woff2 that never arrives degrades to Cascadia Code rather than
+    // leaving the UI blank. `optional`/`fallback` shorten that to ~100ms, which
+    // on a cold start would silently ship the fallback metrics.
+    const css = stripComments(readDesignSources(process.cwd()).globals)
+    expect(css).not.toMatch(/font-display:\s*(optional|fallback)/)
+  })
+
+  it('declares the weights the module CSS actually asks for', () => {
+    // Five `font-weight: 700` sites exist; without the real face a monospace
+    // bold is synthesised, which widens the advance and breaks the columns.
+    const css = stripComments(readDesignSources(process.cwd()).globals)
+    for (const w of [400, 500, 600, 700])
+      expect(css).toMatch(new RegExp(`font-weight:\\s*${w}\\b`))
   })
 })

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { findColorLiterals, findVarReferences, parseTokenBlock } from '../design/tokens'
+import {
+  findColorLiterals,
+  findVarReferences,
+  parseTokenBlock,
+  stripComments,
+} from '../design/tokens'
 
 describe('parseTokenBlock', () => {
   it('parses a :root block into name -> value', () => {
@@ -83,5 +88,28 @@ describe('findColorLiterals', () => {
 
   it('does not mistake a CSS id selector or a unit for a colour', () => {
     expect(findColorLiterals('#root { width: 100px; z-index: 60; }')).toEqual([])
+  })
+})
+
+describe('stripComments', () => {
+  it('blanks comments without moving any byte', () => {
+    const css = '.a { color: red; } /* note */ .b { color: blue; }'
+    const out = stripComments(css)
+    expect(out.length).toBe(css.length)
+    expect(out).not.toContain('note')
+    expect(out.indexOf('.b')).toBe(css.indexOf('.b'))
+  })
+
+  it('keeps every newline so reported line numbers still match the file', () => {
+    const css = 'a\n/* one\ntwo */\nb'
+    const out = stripComments(css)
+    expect(out.length).toBe(css.length)
+    // Same newlines in the same places — that is what line numbers depend on.
+    const newlines = (s: string) => [...s].flatMap((c, i) => (c === '\n' ? [i] : []))
+    expect(newlines(out)).toEqual(newlines(css))
+    expect(out).not.toContain('one')
+    expect(out).not.toContain('two')
+    expect(out.trim().startsWith('a')).toBe(true)
+    expect(out.trim().endsWith('b')).toBe(true)
   })
 })

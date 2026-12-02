@@ -17,7 +17,7 @@
  * reported line numbers still match the file on disk and a commented-out
  * literal cannot fail the audit.
  */
-function stripComments(css: string): string {
+export function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
 }
 

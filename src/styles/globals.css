@@ -1,3 +1,49 @@
+/* ===== Typeface =====
+   Declared here rather than imported from @fontsource/jetbrains-mono's own
+   stylesheets, for two reasons: those ship `font-display: swap`, which is the
+   one value this app must not use (below), and they pull the cyrillic and greek
+   subsets this UI never renders.
+
+   `font-display: block` because the overlay's hint text uses --font-ui, and a
+   swap reflow would land at exactly the moment of capture — the one window
+   where latency is a feature. `block` holds the first paint briefly instead,
+   which is right for a local same-origin woff2, and its block period is
+   bounded (~3s) so a file that never arrives degrades to Cascadia Code rather
+   than leaving the UI blank. Not `optional`/`fallback`: their ~100ms window
+   would silently ship the fallback metrics on a cold start.
+
+   700 is included because five module-CSS rules ask for it; without the real
+   face a monospace bold is synthesised, which widens the advance and breaks
+   the columns the font is here to keep. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+}
+
 /* ===== Design Tokens — Techy Solid ===== */
 :root {
   /* Backgrounds */
@@ -69,8 +115,19 @@
   --ann-black:  #050709;
 
   /* Typography */
-  --font-ui:   'JetBrains Mono', 'Cascadia Code', 'Consolas', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+  /* UI chrome. Latin comes from the bundled JetBrains Mono above; Japanese
+     comes from a named Windows face rather than whatever the browser reaches
+     for. None of JetBrains Mono, Cascadia Code or Consolas carries a Japanese
+     glyph, so a label like `保存先フォルダ  デフォルト（アプリデータ）` has
+     always been set in two faces with different metrics — the change here is
+     that we pick the pairing instead of inheriting it. A monospace CJK face
+     (Sarasa Gothic, UDEV Gothic) would suit the identity better but costs
+     megabytes against a 4.6MB app and a Store listing. */
+  --font-ui:   'JetBrains Mono', 'BIZ UDGothic', 'Yu Gothic UI', Meiryo, 'Cascadia Code', Consolas, monospace;
+  /* Tabular data where columns must line up and no Japanese appears: file
+     paths, hex values, dimensions, OCR output. Deliberately has no Japanese
+     face — a proportional fallback here would break the alignment. */
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
 
   /* The two smallest steps exist because the module CSS set them in raw pixels
      28 times over — 17 at 10px and 7 at 9px — with no token to reach for.
