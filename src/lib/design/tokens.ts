@@ -41,14 +41,24 @@ export function parseTokenBlock(css: string): Map<string, string> {
 }
 
 /**
- * Every `var(--name)` use with its 1-based line. The fallback in
- * `var(--x, #fff)` is not a reference and is not reported.
+ * Every `var(--name)` use with its 1-based line, and whether it carries a
+ * fallback. The fallback's *value* is not itself a reference and is not
+ * reported as one.
+ *
+ * `hasFallback` is what lets the audit tell a bug from a deliberate hook.
+ * `Toolbar.module.css` writes `var(--swatch, #888)` for a property
+ * `ColorSwatchPicker` feeds from an inline style at runtime, so `--swatch` is
+ * correctly absent from the token block. A reference with no fallback has no
+ * such excuse: an undefined custom property there does not error, it drops the
+ * declaration and inherits, which reads as a styling choice.
  */
-export function findVarReferences(css: string): Array<{ name: string; line: number }> {
+export function findVarReferences(
+  css: string,
+): Array<{ name: string; line: number; hasFallback: boolean }> {
   const clean = stripComments(css)
-  const out: Array<{ name: string; line: number }> = []
-  for (const m of clean.matchAll(/var\(\s*--([A-Za-z0-9_-]+)/g)) {
-    out.push({ name: m[1], line: lineOf(clean, m.index) })
+  const out: Array<{ name: string; line: number; hasFallback: boolean }> = []
+  for (const m of clean.matchAll(/var\(\s*--([A-Za-z0-9_-]+)\s*(,?)/g)) {
+    out.push({ name: m[1], line: lineOf(clean, m.index), hasFallback: m[2] === ',' })
   }
   return out
 }

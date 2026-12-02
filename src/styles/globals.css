@@ -14,6 +14,11 @@
 
   /* Text */
   --color-text-primary: #E0F4FF;
+  /* Referenced by Settings' .btn and .value and by Editor's .ocrConsentBody
+     since before this was defined — an undefined custom property drops the
+     declaration silently, so those three elements were inheriting their colour
+     and had been for as long as the references existed. */
+  --color-text-secondary: #8FC4D6;
   --color-text-muted:   #4A8FA8;
   /* Faint = de-emphasized but still legible on --color-panel/#141414.
      (The old #233040 was ~1.5:1 contrast — text/icons in it disappeared.) */
@@ -54,6 +59,10 @@
   --fs-xl:   20px;
 
   --fw-normal:   400;
+  /* Alias of --fw-normal. Gallery.module.css has referenced this spelling all
+     along; defining it is cheaper than renaming the reference, and both names
+     reading the same value is what a reader expects of them anyway. */
+  --fw-regular:  400;
   --fw-medium:   500;
   --fw-semibold: 600;
 

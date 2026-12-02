@@ -25,19 +25,33 @@ describe('findVarReferences', () => {
   it('finds var() references with their line numbers', () => {
     const refs = findVarReferences('.a { color: var(--color-bg); }\n.b { gap: var(--sp-1); }')
     expect(refs).toEqual([
-      { name: 'color-bg', line: 1 },
-      { name: 'sp-1', line: 2 },
+      { name: 'color-bg', line: 1, hasFallback: false },
+      { name: 'sp-1', line: 2, hasFallback: false },
     ])
   })
 
   it('ignores the fallback inside var(--x, #fff) when finding references', () => {
-    expect(findVarReferences('.a { color: var(--x, #fff); }')).toEqual([{ name: 'x', line: 1 }])
+    expect(findVarReferences('.a { color: var(--x, #fff); }')).toEqual([
+      { name: 'x', line: 1, hasFallback: true },
+    ])
+  })
+
+  // The distinction the audit turns on: `var(--swatch, #888)` in
+  // Toolbar.module.css is fed at runtime from ColorSwatchPicker's inline style,
+  // so --swatch is deliberately not a token. A reference with no fallback has
+  // no such excuse — those are the ones that silently inherit.
+  it('records whether a reference carries a fallback', () => {
+    const refs = findVarReferences('.a { background: var(--swatch, #888); color: var(--color-bg); }')
+    expect(refs).toEqual([
+      { name: 'swatch', line: 1, hasFallback: true },
+      { name: 'color-bg', line: 1, hasFallback: false },
+    ])
   })
 
   it('finds every reference on one line', () => {
     expect(findVarReferences('.a { box-shadow: 0 0 0 var(--sp-1) var(--color-accent); }')).toEqual([
-      { name: 'sp-1', line: 1 },
-      { name: 'color-accent', line: 1 },
+      { name: 'sp-1', line: 1, hasFallback: false },
+      { name: 'color-accent', line: 1, hasFallback: false },
     ])
   })
 })
