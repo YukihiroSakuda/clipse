@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { findColorLiterals, findVarReferences, parseTokenBlock } from '../design/tokens'
+
+describe('parseTokenBlock', () => {
+  it('parses a :root block into name -> value', () => {
+    const m = parseTokenBlock(':root {\n  --color-bg: #1E1E1E;\n  --sp-1: 4px;\n}')
+    expect(m.get('color-bg')).toBe('#1E1E1E')
+    expect(m.get('sp-1')).toBe('4px')
+    expect(m.size).toBe(2)
+  })
+
+  it('keeps a value that is itself a var() reference', () => {
+    // --color-text-muted becomes an alias of --color-text-secondary in Task 3.
+    const m = parseTokenBlock(':root { --a: var(--b); }')
+    expect(m.get('a')).toBe('var(--b)')
+  })
+
+  it('ignores comments and declarations that are not custom properties', () => {
+    const m = parseTokenBlock(':root {\n  /* --not-a-token: #fff; */\n  color: red;\n  --real: #000;\n}')
+    expect([...m.keys()]).toEqual(['real'])
+  })
+})
+
+describe('findVarReferences', () => {
+  it('finds var() references with their line numbers', () => {
+    const refs = findVarReferences('.a { color: var(--color-bg); }\n.b { gap: var(--sp-1); }')
+    expect(refs).toEqual([
+      { name: 'color-bg', line: 1 },
+      { name: 'sp-1', line: 2 },
+    ])
+  })
+
+  it('ignores the fallback inside var(--x, #fff) when finding references', () => {
+    expect(findVarReferences('.a { color: var(--x, #fff); }')).toEqual([{ name: 'x', line: 1 }])
+  })
+
+  it('finds every reference on one line', () => {
+    expect(findVarReferences('.a { box-shadow: 0 0 0 var(--sp-1) var(--color-accent); }')).toEqual([
+      { name: 'sp-1', line: 1 },
+      { name: 'color-accent', line: 1 },
+    ])
+  })
+})
+
+describe('findColorLiterals', () => {
+  it('finds colour literals but not var() or non-colour hashes', () => {
+    const found = findColorLiterals(
+      '.a { color: #E0F4FF; background: rgba(0,0,0,0.5); border-color: var(--color-border); }',
+    )
+    expect(found.map((f) => f.literal)).toEqual(['#E0F4FF', 'rgba(0,0,0,0.5)'])
+  })
+
+  it('finds a literal encoded inside a data URI', () => {
+    // Recorder.module.css:214 — stroke='%23888' inside a background-image, where
+    // a custom property cannot be interpolated. The audit has to see it anyway.
+    const found = findColorLiterals(
+      '.s { background-image: url("data:image/svg+xml,<path stroke=\'%23888\'/>"); }',
+    )
+    expect(found.map((f) => f.literal)).toEqual(['%23888'])
+  })
+
+  it('reports the line each literal sits on', () => {
+    const found = findColorLiterals('.a {\n  color: #fff;\n}\n.b {\n  color: #000;\n}')
+    expect(found).toEqual([
+      { literal: '#fff', line: 2 },
+      { literal: '#000', line: 5 },
+    ])
+  })
+
+  it('does not mistake a CSS id selector or a unit for a colour', () => {
+    expect(findColorLiterals('#root { width: 100px; z-index: 60; }')).toEqual([])
+  })
+})
