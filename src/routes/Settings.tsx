@@ -37,6 +37,10 @@ const handleBrowse = useCallback(async () => {
     if (picked) patch({ save_dir: picked })
   }, [settings?.save_dir, patch])
 
+  const handleOpenLog = useCallback(() => {
+    ipc.openLogFolder().catch(console.error)
+  }, [])
+
   const handleSave = useCallback(async () => {
     if (!settings) return
     setSaveStatus('saving')
@@ -262,6 +266,23 @@ const handleBrowse = useCallback(async () => {
           {!settings.ocr.consented && (
             <p className={styles.hint}>{t('ocrConsentRevoked', lang)}</p>
           )}
+        </section>
+
+        {/* ── Diagnostics ──
+            `clipse.log` is written so a user hitting a capture bug can send it
+            (see diag.rs), which until now meant being told to go find a path
+            under %APPDATA%. This is the only way to it from the UI. */}
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Diagnostics</h2>
+
+          <div className={styles.row}>
+            <label className={styles.label}>{t('lblDiagLog', lang)}</label>
+            <button className={styles.btn} onClick={handleOpenLog} title="Show clipse.log in Explorer">
+              <FolderOpen size={13} strokeWidth={1.5} />
+              <span>Show log</span>
+            </button>
+          </div>
+          <p className={styles.hint}>{t('diagLogHint', lang)}</p>
         </section>
 
         {/* ── Updates ── */}

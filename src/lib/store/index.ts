@@ -4,7 +4,8 @@ import { createToolDefaults } from './defaults'
 import { createDocument } from './document'
 import type { DocumentSlice } from './document'
 import type { ToolDefaultsSlice } from './defaults'
-import type { CaptureEntry } from '../ipc'
+import type { CaptureEntry, ReadyThumb } from '../ipc'
+import { mergeReadyThumbs } from './captures'
 import type { CapturedImage } from './types'
 
 // Re-exported so every consumer keeps importing them from `lib/store`.
@@ -34,6 +35,8 @@ export interface AppState extends ToolDefaultsSlice, DocumentSlice {
   // Gallery entries
   captures: CaptureEntry[]
   setCaptures: (entries: CaptureEntry[]) => void
+  /** Fills in thumbnails as `thumbnails-ready` batches arrive. */
+  applyReadyThumbs: (ready: ReadyThumb[]) => void
 
   // OCR result
   ocrText: string
@@ -76,6 +79,13 @@ export const useStore = create<AppState>((set, get, api) => ({
 
   captures: [],
   setCaptures: (entries) => set({ captures: entries }),
+  applyReadyThumbs: (ready) =>
+    set((s) => {
+      const next = mergeReadyThumbs(s.captures, ready)
+      // Same reference means nothing matched — skip the store update entirely
+      // rather than handing zustand an identical value to broadcast.
+      return next === s.captures ? {} : { captures: next }
+    }),
 
   ocrText: '',
   setOcrText: (text) => set({ ocrText: text }),

@@ -19,6 +19,23 @@ mod record_win;
 pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::new())
+        // Serves the gallery's thumbnails. They are referenced by URL rather
+        // than inlined into `list_captures`' response, which is what lets the
+        // webview lazy-load them — a `data:` URL is exempt from
+        // `loading="lazy"`, so inlining them meant every thumbnail in the
+        // history was decoded into a bitmap on every gallery open. See
+        // `commands::storage::list_captures`.
+        //
+        // Asynchronous, and the read is moved off the webview's thread: a cold
+        // gallery issues one request per visible card at once, and the capture
+        // paths must never queue behind a pile of file reads.
+        .register_asynchronous_uri_scheme_protocol("thumb", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_string();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(commands::storage::serve_thumbnail(&app, &path));
+            });
+        })
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
@@ -212,6 +229,7 @@ pub fn run() {
             commands::storage::delete_sidecar,
             // Diagnostics
             diag::log_diag,
+            diag::open_log_folder,
             // OCR
             commands::ocr::run_ocr,
             commands::ocr::set_ocr_consent,

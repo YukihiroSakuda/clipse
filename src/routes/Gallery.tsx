@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { Camera, Check, Copy, Edit3, Film, Folder, FolderOpen, Image as ImageIcon, LayoutGrid, Link2, Loader2, Pencil, Pin as PinIcon, Play, Search, Star, Trash2, X } from 'lucide-react'
-import { ipc } from '../lib/ipc'
-import type { CaptureEntry } from '../lib/ipc'
+import { ipc, thumbUrl } from '../lib/ipc'
+import type { CaptureEntry, ReadyThumb } from '../lib/ipc'
 import { useStore } from '../lib/store'
 import { usePrintScreenKey } from '../lib/usePrintScreenKey'
 import HelpModal from '../components/HelpModal'
@@ -21,7 +21,7 @@ const GRID_COLUMNS = 4
 const DRAG_THRESHOLD = 5
 
 export default function Gallery() {
-  const { captures, setCaptures } = useStore()
+  const { captures, setCaptures, applyReadyThumbs } = useStore()
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
   // The keyboard cursor: which card the arrow keys move from and Enter opens.
   // Kept separate from `selectedPaths` because that is a multi-selection (Ctrl+
@@ -63,6 +63,18 @@ export default function Gallery() {
     listen<void>('capture-saved', () => refresh()).then(fn => { unlistenRef.current = fn })
     return () => { unlistenRef.current?.() }
   }, [refresh])
+
+  // `list_captures` answers with metadata only and builds the missing
+  // thumbnails afterwards, in parallel, so they land here in batches rather
+  // than being part of the list (see `commands::storage::list_captures`). Until
+  // a capture's batch arrives its card shows a placeholder.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null
+    let disposed = false
+    listen<ReadyThumb[]>('thumbnails-ready', (e) => applyReadyThumbs(e.payload))
+      .then((fn) => { if (disposed) fn(); else unlisten = fn })
+    return () => { disposed = true; unlisten?.() }
+  }, [applyReadyThumbs])
 
   // The window is hidden, not destroyed, between appearances (tray-resident —
   // see `window::show_panel`), so without this the keyboard cursor would stay
@@ -607,17 +619,27 @@ export default function Gallery() {
                       <Star size={11} strokeWidth={1.5} fill="currentColor" />
                     </div>
                   )}
-                  {entry.thumbnail_base64 ? (
+                  {/* A URL, not a `data:` URL — that is what makes
+                      `loading="lazy"` below actually apply; see `thumbUrl`. */}
+                  {entry.thumb ? (
                     <img
-                      src={`data:image/png;base64,${entry.thumbnail_base64}`}
+                      src={thumbUrl(entry.thumb)}
                       alt={entry.filename}
                       className={styles.thumbImg}
                       loading="lazy"
                       draggable={false}
                     />
-                  ) : (
+                  ) : entry.file_type === 'video' ? (
                     <div className={styles.videoPlaceholder}>
                       <Film size={32} strokeWidth={1} />
+                    </div>
+                  ) : (
+                    /* An image with no thumbnail yet: generation runs after the
+                       list is returned, so this is the normal state of a card
+                       on a cold cache, not an error. `thumbnails-ready` swaps
+                       it for the real thing. */
+                    <div className={styles.thumbPending}>
+                      <ImageIcon size={26} strokeWidth={1} />
                     </div>
                   )}
                   {entry.file_type === 'video' ? (

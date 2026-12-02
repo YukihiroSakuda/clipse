@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 
 // ===== Types =====
 
@@ -44,11 +44,40 @@ export interface CaptureEntry {
   path: string
   filename: string
   created_at: number
-  thumbnail_base64: string
+  /** Cache file name of this capture's thumbnail, or `null` while it is still
+   *  being generated. Render it through `thumbUrl()` — never inline the bytes;
+   *  see `thumbUrl` for why. */
+  thumb: string | null
   width: number
   height: number
   file_type: 'image' | 'video'
   favorite: boolean
+}
+
+/** One finished thumbnail, as delivered in a `thumbnails-ready` batch. */
+export interface ReadyThumb {
+  /** Matches `CaptureEntry.path`. */
+  path: string
+  /** What `CaptureEntry.thumb` should become. */
+  thumb: string
+}
+
+/**
+ * URL for a thumbnail cache key, served by the `thumb://` scheme
+ * (`commands::storage::serve_thumbnail`).
+ *
+ * The gallery renders thumbnails from a URL rather than a `data:` URL
+ * specifically so `loading="lazy"` applies: a `data:` URL is exempt from it, so
+ * inlining the bytes made the webview decode *every* thumbnail in the history
+ * into a bitmap on every gallery open — measured at 1000/1000 for a
+ * 1000-capture history against the ~88 a viewport actually shows, holding
+ * ~220 MB for the rest of the session (the gallery window is hidden, not
+ * destroyed, when closed). Referencing them instead cut the `list_captures`
+ * response from ~58 MB to ~0.2 MB at that size and stopped the memory growing
+ * with the history.
+ */
+export function thumbUrl(key: string): string {
+  return convertFileSrc(key, 'thumb')
 }
 
 export interface RecordingSettings {
@@ -249,6 +278,12 @@ export const ipc = {
    *  overlay looks exactly like the hotkey not firing. */
   logDiag: (message: string) =>
     invoke<void>('log_diag', { message }),
+
+  /** Shows `clipse.log` in Explorer, selected. The log is the whole basis for
+   *  triaging capture bugs from user machines, so it needs a way to be found
+   *  that isn't "go to this path under %APPDATA%". */
+  openLogFolder: () =>
+    invoke<void>('open_log_folder'),
 
   // Clipboard
   copyImageToClipboard: (imageBase64: string) =>

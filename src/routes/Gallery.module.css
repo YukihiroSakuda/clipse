@@ -345,6 +345,28 @@
   color: var(--color-text-faint);
 }
 
+/* An image whose thumbnail is still being generated. Pulses so a cold cache
+   reads as "filling in" rather than as a grid of broken cards — on a large
+   history the first open has real work to do before every card has a picture. */
+.thumbPending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--color-text-faint);
+  animation: thumbPendingPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes thumbPendingPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumbPending { animation: none; opacity: 0.5; }
+}
+
 .favoriteBadge {
   position: absolute;
   top: 5px;

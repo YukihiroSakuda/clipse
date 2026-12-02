@@ -162,6 +162,7 @@ They are **characterization tests**: they exist to hold behavior still while the
 
 - `resolveArrowConnections` returns the **same array reference** when nothing needed moving, and undo pushes the **same array reference** onto its history stack. The editor's unsaved-changes flag is reference equality against the snapshot taken at load/save (see "Multiple editors"), so a copy anywhere on those paths would mark every document permanently dirty.
 - `mutateAnnotations` does not push history for a no-op edit — every options-panel handler runs through it, including when the picked value is what the selection already had.
+- `mergeReadyThumbs` (`src/lib/store/captures.ts`) returns the **same array reference** when a `thumbnails-ready` batch changed nothing. Batches arrive every ~150 ms while a cold cache fills, and plenty of them name a capture that has since been deleted or renamed; a new array for each would re-render the whole grid for nothing.
 
 `draw.test.ts` is a different kind of test: it dispatches every annotation type through `drawAnnotation` against a stub 2D context. It checks no pixels — it checks that each type still reaches its own draw function and runs to completion, which is exactly what splitting `draw/` per type could have broken.
 
@@ -180,7 +181,8 @@ src-tauri/src/
   commands/
     capture.rs     — screen capture orchestration; all xcap types (non-Send) used inside sync closures before any .await
     clipboard.rs   — clipboard write via tauri-plugin-clipboard-manager
-    storage.rs     — saves/lists PNG files in app data dir
+    storage.rs     — saves/lists PNG files in app data dir; gallery thumbnail
+                     cache (generated on rayon, served over `thumb://`)
     ocr.rs         — OCR extraction
 ```
 
@@ -200,6 +202,8 @@ Two Windows details are load-bearing. `std::process::Command` resolves a bare pr
 - **One enumeration per capture, threaded through.** `virtual_screen_bounds_of` and `capture_region_png_of` take the monitor list instead of enumerating their own, and there is deliberately no enumerating wrapper for either. A rect sized from one enumeration and composited from another is exactly the mismatch that leaves a monitor's whole area transparent.
 
 **Display-topology changes (VDI/RDP, monitor hot-plug)**: a hidden top-level window on the hook thread (`hook_win.rs`) receives `WM_DISPLAYCHANGE` and, debounced ~1s, (a) drops the whole DXGI duplication cache and re-arms the all-black kill switch (`capture_win::invalidate_after_display_change`) and (b) force-rebuilds the overlay pool even when the layout signature is unchanged (`window::rebuild_overlays_for_display_change` — a pooled hidden WebView2 can come back blank after being shuffled across monitors while a display was detached, with `show()` still succeeding). The overlay fast path also treats any pooled window's set_position/set_size/show failure as pool corruption and falls through to a full rebuild. Key decisions (hotkey dispatch, overlay open + monitor enumeration, pool path taken, capture-claim rejection/takeover, DXGI disable/invalidate) are logged via `diag.rs` to `clipse.log` (size-rotated) in the app data dir — geometry and code paths only, so field reports from corporate machines can include it. A "PrintScreen does nothing" report is triaged by which of the three stage lines is missing: `hook: PrintScreen dispatched` (the key never reached the hook), `overlay: opening` (the claim was refused — the next line says so), `overlay: N monitor(s) enumerated` (the desktop freeze or enumeration stalled).
+
+**That log is reachable from the UI** — Settings → Diagnostics → "Show log" (`diag::open_log_folder`) shows `clipse.log` in Explorer, selected rather than merely opening the folder, since the app data directory holds `settings.json` and the captures too. The whole triage story above rests on a user being able to send the file, and for a long time nothing in the app said where it was.
 
 **PrintScreen-to-overlay latency is a feature, and it is measured.** The whole overlay-pool/prewarm design exists to keep this path at "instant"; anything that adds hundreds of ms to it makes the hotkey read as broken rather than slow.
 
@@ -254,6 +258,18 @@ Every stage above writes a line to `clipse.log`, so a latency regression is meas
 
 **`do_cursor_monitor_capture` is now a menu item, and it lost the property it was built for.** It used to *be* Ctrl+PrintScreen, specifically so a capture could include transient desktop UI: showing/focusing the region overlay activates a window, which dismisses an open right-click context menu, whereas capturing the monitor under the cursor straight from `xcap`/DXGI activates nothing. Reaching it through the quick menu defeats that — the menu takes focus to read the arrow keys, so any context menu is gone before the action runs. The command is unchanged and still reachable (`QuickAction::CursorMonitor`, "Capture This Monitor"); only the "menus survive into the capture" guarantee is gone. Restoring it would mean giving it back a hotkey that activates nothing.
 
+### Gallery thumbnails
+
+**The gallery references its thumbnails; it never carries them.** `list_captures` returns metadata only — `CaptureEntry.thumb` is the *name of a cache file*, and `thumbUrl()` (`src/lib/ipc.ts`) turns it into a `thumb://` URL the webview fetches. This used to be `thumbnail_base64`, the PNG inlined into the response, and three things followed from that which are worth not re-introducing:
+
+- **A `data:` URL is exempt from `loading="lazy"`.** The `loading="lazy"` on the gallery's `<img>` has been there all along and did nothing: Chromium treats a `data:` URL as a resource already in hand, so *every* thumbnail in the history was decoded into a bitmap however few cards were on screen. Measured on a mixed set of real captures: 1000/1000 decoded at a 1000-capture history, against the ~88 a viewport actually shows, for ~220 MB of resident memory. Serving the same bytes from a URL instead decodes 88 and holds ~79 MB — and stops growing with the history (+13 MB per further 1000). That one property is the reason for the whole scheme; an inlined thumbnail cannot be lazy.
+- **The memory was never released.** The gallery is the `main` window, which `lib.rs`'s `CloseRequested` handler **hides rather than destroys** (tray residency), so its webview and everything it had decoded stayed for the rest of the session.
+- **The response grew without bound.** A thumbnail is ~44 KB of PNG on a mixed set (~62 KB for region captures, which compress worst — a 640×400 region barely shrinks on the way to a 440px box, so the text in it stays sharp and PNG can do little with it; a 4K screenshot is blurred by the downscale and lands at ~26 KB). Base64 adds a third on top. That was ~58 MB on the IPC wire at 1000 captures; metadata alone is ~0.2 MB.
+
+**Generation is parallel and happens after the list is answered** (`spawn_thumbnail_generation`). Building one is ~62 ms of decode + Lanczos3 + PNG encode, and it used to happen inline, sequentially, inside `list_captures` — about **a minute of frozen gallery** for a 1000-capture history. That is not a rare path: `thumb_key` hashes `THUMB_VERSION`, so bumping that constant invalidates every cached thumbnail for every user, and the cache also lives in `app_cache_dir()` where disk-cleanup tools can take it. Now `list_captures` returns at once with `thumb: None` for what is missing, the work goes to the **rayon** pool, and finished thumbnails stream back as `thumbnails-ready` batches (`THUMB_BATCH_MS`, ~150 ms — one event per thumbnail would be thousands of IPC messages, one at the end would look frozen again). Pending cards show a pulsing placeholder, not the video film icon. Two details hold it together: the work is on rayon rather than an async-runtime worker, because a cold cache is a solid minute of CPU and those are the threads the capture paths run on; and each thumbnail is written to a `.part` file and renamed, so a card can never be served a half-written PNG (a torn file would show as a broken image that nothing retries, and `prune_thumb_cache` clears any `.part` left by a kill).
+
+**`thumb://` is a URI scheme handler, not Tauri's `asset:` protocol** (`lib.rs`). `asset:` would need an fs scope covering the cache directory and would then serve *anything* under it; this serves exactly one directory's PNGs, hands the webview no filesystem path, and needs no capability entry — the only config it touches is the CSP's `img-src` in `tauri.conf.json`. The key crosses from the webview, so `valid_thumb_key` treats it as untrusted and accepts only a bare `*.png` name (no separator, no `..`, no `:`), refusing rather than normalizing. A missing file is a 404, not an error: a capture whose thumbnail is still building is the normal case.
+
 ### Dragging captures out of the gallery
 
 Dragging a gallery card drops the **file itself** into Explorer, a mail composer or a chat window (`commands/drag.rs`, Windows-only). A webview can't do this: an HTML5 drag payload is text, and WebView2 exposes no way to hand a drop target a file — so the *gesture* is detected in `Gallery.tsx` and the drag runs natively.
@@ -296,3 +312,13 @@ Note the distinction: `hide()`/`show()` still control what the *user* sees on th
 ### Tauri capabilities
 
 Permissions are declared in `src-tauri/capabilities/default.json`. When adding a new Tauri plugin, add its permission there.
+
+Note what is *not* declared there: the `thumb://` scheme (see "Gallery thumbnails") is a URI scheme handler registered on the builder, so it has no capability of its own — its one piece of configuration is the `img-src` entry in `tauri.conf.json`'s CSP, and dropping that entry breaks every thumbnail with nothing but a console message to say why.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: typecheck and `npm test` on Linux, `cargo check --all-targets` and `cargo test` on **Windows**. The Windows runner is the point of that split — most of this backend is behind `#[cfg(target_os = "windows")]`, so a Linux `cargo check` compiles none of the overlay pool, the keyboard hook, DXGI capture or the shell drag, and would pass on code that cannot build for the platform that ships.
+
+`release.yml` is a separate thing and still only runs on a `v*` tag; it verifies `tsc` alone, because the gate is here.
+
+Clippy runs `continue-on-error` for now. The crate carries a backlog of warnings (unused items whose only consumers are `#[cfg]`-ed out, a few needless `mut`), so `-D warnings` would fail from the first run and train everyone to ignore the job. Clear that backlog *on a Windows runner* — a Linux build hides most of it and invents some of its own — then add `-- -D warnings` and drop `continue-on-error`.
