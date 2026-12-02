@@ -168,25 +168,15 @@
   flex-shrink: 0;
 }
 
-/* Tool buttons carry an F-key label stacked above the icon. */
+/* Icons only. The rail used to stack each tool's F-key above its icon —
+   thirteen key labels down the side of the editor, carrying as much visual
+   weight as the icons they annotated, so the rail read as a keyboard chart
+   rather than a toolbar. Every tool's `label` already names its key
+   ("Arrow (F1)") and is already the button's `title`, so the shortcut is
+   still one hover away. */
 .toolIconBtn {
-  flex-direction: column;
-  gap: 2px;
   width: 32px;
-  height: 38px;
-}
-
-.toolKey {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  line-height: 1;
-  letter-spacing: 0.02em;
-  color: var(--color-text-muted);
-}
-
-.active .toolKey {
-  color: var(--color-accent);
+  height: 32px;
 }
 
 /* fillBtn is the per-tool option button (ToolOptionsPanel). Some (arrow
