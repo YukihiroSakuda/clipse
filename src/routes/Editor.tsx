@@ -1283,7 +1283,7 @@ export default function Editor() {
               Save
             </button>
             <button
-              className={`${styles.hBtn} ${styles.hBtnLabeled} ${styles.hBtnPrimary}`}
+              className={`${styles.hBtn} ${styles.hBtnLabeled}`}
               onClick={handleCopy}
               disabled={!capturedImage || copying}
               title="Copy image (Ctrl+C)"

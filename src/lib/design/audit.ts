@@ -153,9 +153,16 @@ export function auditContrastFloors(
 
   for (const [token, floor] of Object.entries(TOKEN_FLOORS)) {
     const raw = resolveToken(tokens, token)
-    if (raw === undefined) continue
-    const colour = parseColor(raw)
-    if (!colour) continue
+    const colour = raw === undefined ? null : parseColor(raw)
+    // A value this cannot read is reported, not skipped. `parseColor` returns
+    // null for anything that is not a hex or rgb()/rgba() — correct for
+    // ignoring non-colours elsewhere, but here it meant a token written as
+    // `dimgray` or `color-mix(...)` voided its own floor in silence, which is
+    // the one failure mode that would let this whole pass be undone quietly.
+    if (!colour) {
+      out.push({ token, against: raw === undefined ? 'undefined' : raw, ratio: 0, floor })
+      continue
+    }
 
     for (const surface of SURFACES) {
       const bg = parseColor(surface)!
@@ -236,6 +243,62 @@ export function auditFontSizeLiterals(
       let line = 1
       for (let i = 0; i < m.index; i++) if (clean.charCodeAt(i) === 10) line++
       out.push({ file, line, size: m[1] })
+    }
+  }
+  return out
+}
+
+/**
+ * Every rule that sets both a `color` and a `background` from tokens — i.e. a
+ * label drawn on a coloured fill — with the contrast between them.
+ *
+ * Derived from the stylesheets, never declared: a hand-written list of pairs
+ * measures what the tokens *would* give, not what the CSS *does*, and so cannot
+ * fail for the defect it exists to catch.
+ *
+ * `SURFACES` knows only the four dark backgrounds, so these pairs were measured
+ * against nothing at all — and both of this pass's worst contrast defects were
+ * of exactly this shape: a Record button whose label fell to 1.92:1 when the
+ * danger token was re-valued, and a Capture button edited from 1.81:1 to
+ * 1.60:1 without anyone noticing it was a fill.
+ *
+ * Only fills that are themselves coloured are checked. A label on
+ * `--color-surface` or `--color-panel` is already covered by `SURFACES`.
+ */
+const SURFACE_TOKENS = new Set([
+  'color-bg', 'color-surface', 'color-panel', 'color-panel-hover', 'color-hover',
+])
+
+export function auditFillPairs(
+  globalsCss: string,
+  modules: ModuleSource[],
+): Array<{ where: string; fill: string; label: string; ratio: number }> {
+  const tokens = parseTokenBlock(globalsCss)
+  const out: Array<{ where: string; fill: string; label: string; ratio: number }> = []
+
+  for (const { file, css } of modules) {
+    const clean = stripComments(css)
+    // Each `selector { ... }` block, non-greedy, one level deep.
+    for (const block of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const body = block[2]
+      const bg = /(?:^|;)\s*background(?:-color)?\s*:\s*var\(\s*--([A-Za-z0-9_-]+)\s*\)/.exec(body)
+      const fg = /(?:^|;)\s*color\s*:\s*var\(\s*--([A-Za-z0-9_-]+)\s*\)/.exec(body)
+      if (!bg || !fg) continue
+      if (SURFACE_TOKENS.has(bg[1])) continue
+
+      const fill = parseColor(resolveToken(tokens, bg[1]) ?? '')
+      const label = parseColor(resolveToken(tokens, fg[1]) ?? '')
+      if (!fill || !label || fill.a < 1) continue
+
+      const ratio = contrastRatio(flattenOver(label, fill), fill)
+      if (ratio < 4.5) {
+        out.push({
+          where: `${file.replace(/^src\/(routes|components)\//, '')} ${block[1].trim().split(/\s+/).pop()}`,
+          fill: bg[1],
+          label: fg[1],
+          ratio: Math.round(ratio * 100) / 100,
+        })
+      }
     }
   }
   return out

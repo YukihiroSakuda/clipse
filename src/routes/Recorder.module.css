@@ -264,9 +264,13 @@
   transition: opacity var(--t-fast), background var(--t-fast);
 }
 
+/* --color-danger-fill, not --color-danger: the latter was lightened to #FF9090
+   so danger *text* could clear its floor, which turned this one solid red fill
+   pale and dropped its label to 1.92:1. The fill keeps the saturated red and
+   the label goes dark against it. */
 .recBtn {
-  color: var(--color-text-primary);
-  background: var(--color-danger);
+  color: var(--color-bg);
+  background: var(--color-danger-fill);
 }
 
 .recBtn:hover {
@@ -294,7 +298,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--color-danger);
+  background: var(--color-danger-fill);
   flex-shrink: 0;
   animation: recPulse 1.2s ease-in-out infinite;
 }

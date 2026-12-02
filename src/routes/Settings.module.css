@@ -396,19 +396,25 @@
   padding: 0 1px;
 }
 
+/* Inside .sectionBody now, so it aligns with .row's padding rather than
+   sitting 8px left of it and flush against the rules above and below. */
 .shortcutError {
   font-size: var(--fs-xs);
   font-family: var(--font-mono);
   color: var(--color-danger);
-  padding-left: var(--sp-2);
+  padding: 0 var(--sp-4) var(--sp-3);
+  margin-top: calc(var(--sp-2) * -1);
 }
 
 /* Same slot as .shortcutError — only one of the two is ever shown, so the rows
    below never move as the state changes. */
+/* Inside .sectionBody now, so it aligns with .row's padding rather than
+   sitting 8px left of it and flush against the rules above and below. */
 .shortcutRecHint {
   font-size: var(--fs-xs);
   color: var(--color-text-secondary);
-  padding-left: var(--sp-2);
+  padding: 0 var(--sp-4) var(--sp-3);
+  margin-top: calc(var(--sp-2) * -1);
 }
 
 /* Kept in the layout while disabled instead of unmounted, so the row's controls

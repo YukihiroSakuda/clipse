@@ -14,6 +14,9 @@ fails on:
 
 - a `var(--x)` in module CSS that no token defines (unless it carries a fallback)
 - a token below the contrast floor its job requires, on any of four surfaces
+- a token in that table whose value it cannot parse — reported, not skipped
+- a label on a coloured fill below 4.5:1 against that fill, with the pairs read
+  out of the stylesheets rather than declared
 - a colour literal in module CSS outside a four-file allowlist
 - a `font-size` set in raw pixels
 
@@ -86,7 +89,7 @@ quieter border" and got used as one, on controls that then had no visible edge.
 | `--color-success` | `#00FF88` | 7.85 | |
 | `--color-warning` | `#FFB800` | 6.07 | |
 | `--color-danger` | `#FF9090` | 4.84 | Danger **text and icons** |
-| `--color-danger-fill` | `#FF3B3B` | — | Filled destructive buttons; its *label's* contrast is the requirement |
+| `--color-danger-fill` | `#FF3B3B` | — | Filled destructive buttons (the Recorder's Record button); its *label's* contrast is the requirement, and the gate measures it |
 
 Dark text on an accent fill measures 10.19 (`#141414` on `#22D3EE`), so
 accent-filled primary buttons keep dark labels.
@@ -111,6 +114,7 @@ at nine of them, the danger red at eight. So the channels are the token:
 --color-panel-rgb:  20, 20, 20;   /* collapsed three near-identical blacks */
 --color-accent-rgb: 34, 211, 238;
 --color-danger-rgb: 255, 59, 59;
+--color-success-rgb: 0, 255, 136;
 ```
 
 Usage is `rgba(var(--color-accent-rgb), 0.3)`. The audit does not report these:
@@ -162,7 +166,7 @@ the alignment it exists for.
 `--fs-base` 13px · `--fs-md` 14px · `--fs-lg` 16px · `--fs-xl` 20px
 
 The two smallest steps exist because module CSS set those sizes in raw pixels 24
-times with no token to reach for. Whether 9px is too small for a monospace face
+of the 28 times it bypassed the scale, with no token to reach for. Whether 9px is too small for a monospace face
 at Windows scaling is a separate question, deliberately not answered here.
 
 Weights: `--fw-normal` / `--fw-regular` (both 400, two names for one value, both

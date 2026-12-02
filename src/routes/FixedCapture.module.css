@@ -178,7 +178,10 @@
   border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  color: var(--color-text-primary);
+  /* Dark label on the accent fill, like every other accent-filled control
+     here (.saveBtn, .emptyBtn, .cropActionPrimary). A light one measures
+     1.60:1 against #22D3EE. */
+  color: var(--color-bg);
   background: var(--color-accent);
   border: 1px solid transparent;
   transition: opacity var(--t-fast);

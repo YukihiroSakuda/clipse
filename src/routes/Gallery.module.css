@@ -616,7 +616,10 @@
   gap: 2px;
 }
 
-.iconBtnCopied {
+/* Compound, not bare: `.iconBtnCopied` alone is (0,1,0) and loses to
+   `.iconBtn:hover` at (0,2,0) — and the pointer is necessarily on the button
+   the user just clicked, so the confirmation colour never actually showed. */
+.iconBtn.iconBtnCopied {
   color: var(--color-success);
 }
 

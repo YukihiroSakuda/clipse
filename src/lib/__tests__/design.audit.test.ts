@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   auditColorLiterals,
   auditContrastFloors,
+  auditFillPairs,
   auditFontSizeLiterals,
   auditUndefinedVars,
   LITERAL_ALLOWLIST,
@@ -187,5 +188,51 @@ describe('motion', () => {
       )
       expect(outsideGuard, m.file).not.toMatch(/:hover[^{]*\{[^}]*transform:\s*(translate|scale)/)
     }
+  })
+})
+
+describe('gate integrity', () => {
+  it('reports a token it cannot parse instead of passing it', () => {
+    // The one failure mode that would let this whole pass be undone quietly:
+    // writing a token in a syntax parseColor does not read (a named colour,
+    // color-mix(), hsl()) used to skip the floor silently.
+    for (const value of ['dimgray', 'color-mix(in srgb, white 5%, transparent)', 'hsl(0 0% 20%)']) {
+      const failures = auditContrastFloors(`:root { --color-text-primary: ${value}; }`)
+      expect(failures.some((f) => f.token === 'color-text-primary'), value).toBe(true)
+    }
+  })
+
+  it('reports a token in TOKEN_FLOORS that globals.css does not define', () => {
+    expect(auditContrastFloors(':root { --unrelated: 1px; }').map((f) => f.token)).toContain(
+      'color-text-primary',
+    )
+  })
+})
+
+describe('label on fill', () => {
+  it('every label on a coloured fill clears 4.5 against it', () => {
+    // SURFACES only knows the four dark backgrounds, so a button whose label
+    // sits on an accent or danger fill was never measured by anything. Both of
+    // this pass's worst contrast defects were pairs of this shape.
+    const { globals, modules } = readDesignSources(process.cwd())
+    expect(auditFillPairs(globals, modules)).toEqual([])
+  })
+
+  it('derives the pairs from the stylesheets rather than a declared list', () => {
+    // A declared list measures what the tokens would give, not what the CSS
+    // does, so it cannot fail for the defect it exists to catch.
+    const { globals } = readDesignSources(process.cwd())
+    const bad = auditFillPairs(globals, [
+      { file: 'src/routes/X.module.css', css: '.b { background: var(--color-accent); color: var(--color-text-primary); }' },
+    ])
+    expect(bad).toHaveLength(1)
+    expect(bad[0].ratio).toBeLessThan(2)
+  })
+
+  it('ignores a label on a plain surface, which SURFACES already covers', () => {
+    const { globals } = readDesignSources(process.cwd())
+    expect(auditFillPairs(globals, [
+      { file: 'src/routes/X.module.css', css: '.r { background: var(--color-surface); color: var(--color-text-secondary); }' },
+    ])).toEqual([])
   })
 })
