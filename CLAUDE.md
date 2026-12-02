@@ -315,6 +315,35 @@ Permissions are declared in `src-tauri/capabilities/default.json`. When adding a
 
 Note what is *not* declared there: the `thumb://` scheme (see "Gallery thumbnails") is a URI scheme handler registered on the builder, so it has no capability of its own — its one piece of configuration is the `img-src` entry in `tauri.conf.json`'s CSP, and dropping that entry breaks every thumbnail with nothing but a console message to say why.
 
+### Design tokens
+
+`design-system/MASTER.md` describes the shipping system — and for a long time it
+did not: it described "Studio Dark" (`#0F1117`, Electric Blue, Inter, 4–14px
+radii), a design that never shipped, while the app was near-black, cyan and
+monospace. They shared only token names. Nothing noticed, because a document is
+not a check.
+
+So the values are enforced. `src/lib/__tests__/design.audit.test.ts` reads the
+real stylesheets on every `npm test` and fails on: a `var(--x)` no token defines
+(unless the reference carries a fallback, which is how `var(--swatch, #888)`
+gets fed from `ColorSwatchPicker`'s inline style); a token below the contrast
+floor its job requires; a colour literal in module CSS outside a four-file
+allowlist; a `font-size` in raw pixels. The pure helpers are in
+`src/lib/design/`.
+
+Two things about that gate are worth knowing before changing a token. It
+measures against **four** surfaces, the fourth being the hovered one
+(`rgba(255,255,255,.08)` over `--color-surface`) — a hover tint lightens, so it
+is the worst case, and `--color-border` was found failing there at the value it
+had just been raised to. And the floors live in `TOKEN_FLOORS`
+(`src/lib/design/audit.ts`), where every exemption is written down with its
+reason; a token absent from that table is deliberately exempt, not forgotten.
+
+`npm run ui:shots` (`scripts/ui-harness/`) renders every route at its real
+window size with the Tauri API stubbed. On a Windows-only app with no Windows
+runner it is the only way to look at these screens, and looking is how the
+undefined token and the inert `loading="lazy"` were found in the first place.
+
 ### CI
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`: typecheck and `npm test` on Linux, `cargo check --all-targets` and `cargo test` on **Windows**. The Windows runner is the point of that split — most of this backend is behind `#[cfg(target_os = "windows")]`, so a Linux `cargo check` compiles none of the overlay pool, the keyboard hook, DXGI capture or the shell drag, and would pass on code that cannot build for the platform that ships.
