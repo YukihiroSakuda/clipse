@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
+import { contrastRatio, flattenOver, parseColor } from './contrast'
 import { findVarReferences, parseTokenBlock } from './tokens'
 
 /**
@@ -69,6 +70,90 @@ export function auditUndefinedVars(
   for (const { file, css } of modules) {
     for (const { name, line, hasFallback } of findVarReferences(css)) {
       if (!hasFallback && !defined.has(name)) out.push({ file, line, name })
+    }
+  }
+  return out
+}
+
+/**
+ * The backgrounds every token is measured against.
+ *
+ * The first three are the solid surfaces. The fourth is `rgba(255,255,255,.08)`
+ * — the hover tint used in Editor, Toast and Toolbar — flattened over
+ * `--color-surface`. A hover tint *lightens*, so it is the lightest thing any
+ * UI text sits on and therefore the worst case; it is included because
+ * `--color-border` at 0.36 measured 2.82 there, failing the very floor it had
+ * been raised to clear, in the one state where a control's boundary is doing
+ * its job. Darkening the tint instead was rejected: over the near-black
+ * `--color-panel` it computes to 1.017:1, which is invisible.
+ */
+export const SURFACES = ['#1E1E1E', '#2E2E2E', '#141414', '#3F3F3F'] as const
+
+/**
+ * The contrast floor each token must clear, on every surface.
+ *
+ * 4.5 is WCAG AA for normal text; 3 is the non-text floor for a boundary that
+ * is the sole means of identifying a control. A token absent from this table is
+ * deliberately exempt:
+ *
+ * - `color-text-disabled` — WCAG exempts disabled controls.
+ * - `color-divider` — decorative separators, never the sole identifier of a
+ *   control. That is the whole reason it was renamed from `border-subtle`,
+ *   which read as "a quieter border" and got used as one.
+ * - `color-danger-fill` — a fill. Its own contrast is not the requirement; its
+ *   label's is.
+ * - `color-accent-hover` — used once, as a `background` (Gallery.module.css:292),
+ *   never as text.
+ * - `color-bg` / `color-surface` / `color-panel` — they are the surfaces.
+ * - `ann-*` — drawn onto the user's own screenshot, not onto app chrome, so
+ *   there is no known background to measure against.
+ */
+export const TOKEN_FLOORS: Record<string, number> = {
+  'color-text-primary': 4.5,
+  'color-text-secondary': 4.5,
+  'color-text-muted': 4.5,
+  'color-accent': 4.5,
+  'color-success': 4.5,
+  'color-warning': 4.5,
+  'color-danger': 4.5,
+  'color-border': 3,
+  'color-border-strong': 3,
+}
+
+/** Follows `var(--x)` aliases to the value they land on. */
+function resolveToken(tokens: Map<string, string>, name: string, depth = 0): string | undefined {
+  const value = tokens.get(name)
+  if (value === undefined || depth > 8) return value
+  const alias = /^var\(\s*--([A-Za-z0-9_-]+)\s*\)$/.exec(value.trim())
+  return alias ? resolveToken(tokens, alias[1], depth + 1) : value
+}
+
+/**
+ * Every (token, surface) pair where the token fails its floor.
+ *
+ * Aliases are resolved first — `--color-text-muted: var(--color-text-secondary)`
+ * would otherwise be measured as the literal string and silently pass — and
+ * translucent tokens are flattened onto the surface, since a border at 4% alpha
+ * measured unflattened looks like pure white.
+ */
+export function auditContrastFloors(
+  globalsCss: string,
+): Array<{ token: string; against: string; ratio: number; floor: number }> {
+  const tokens = parseTokenBlock(globalsCss)
+  const out: Array<{ token: string; against: string; ratio: number; floor: number }> = []
+
+  for (const [token, floor] of Object.entries(TOKEN_FLOORS)) {
+    const raw = resolveToken(tokens, token)
+    if (raw === undefined) continue
+    const colour = parseColor(raw)
+    if (!colour) continue
+
+    for (const surface of SURFACES) {
+      const bg = parseColor(surface)!
+      const ratio = contrastRatio(flattenOver(colour, bg), bg)
+      if (ratio < floor) {
+        out.push({ token, against: surface, ratio: Math.round(ratio * 100) / 100, floor })
+      }
     }
   }
   return out

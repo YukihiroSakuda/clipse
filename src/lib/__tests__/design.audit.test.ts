@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { auditUndefinedVars, readDesignSources } from '../design/audit'
+import {
+  auditContrastFloors,
+  auditUndefinedVars,
+  readDesignSources,
+  SURFACES,
+  TOKEN_FLOORS,
+} from '../design/audit'
 
 /**
  * The design gate. Unlike the rest of the suite these tests read the real
@@ -40,5 +46,47 @@ describe('CSS custom properties', () => {
     expect(auditUndefinedVars(':root { --a: 1px; }', [{ file: 'x.module.css', css }])).toEqual([
       { file: 'x.module.css', line: 2, name: 'gone' },
     ])
+  })
+})
+
+describe('contrast floors', () => {
+  it('every text and border token clears its floor on all four surfaces', () => {
+    const { globals } = readDesignSources(process.cwd())
+    expect(auditContrastFloors(globals)).toEqual([])
+  })
+
+  it('measures against the hovered surface, not just the solid ones', () => {
+    // rgba(255,255,255,.08) over --color-surface. A hover tint lightens the
+    // surface, which is the state where --color-border was found failing the
+    // floor it had been raised to clear.
+    expect(SURFACES).toContain('#3F3F3F')
+    expect(SURFACES).toEqual(['#1E1E1E', '#2E2E2E', '#141414', '#3F3F3F'])
+  })
+
+  it('exempts disabled text and holds the floors the spec sets', () => {
+    expect(TOKEN_FLOORS['color-text-primary']).toBe(4.5)
+    expect(TOKEN_FLOORS['color-text-secondary']).toBe(4.5)
+    expect(TOKEN_FLOORS['color-border']).toBe(3)
+    expect(TOKEN_FLOORS['color-border-strong']).toBe(3)
+    expect(TOKEN_FLOORS['color-danger']).toBe(4.5)
+    // WCAG exempts disabled controls; --color-divider is decorative and never
+    // the sole thing identifying a control.
+    expect(TOKEN_FLOORS).not.toHaveProperty('color-text-disabled')
+    expect(TOKEN_FLOORS).not.toHaveProperty('color-divider')
+  })
+
+  it('resolves an alias to the value it points at', () => {
+    // --color-text-muted becomes an alias of --color-text-secondary; measuring
+    // the literal string "var(--color-text-secondary)" would silently pass.
+    const css = ':root { --color-text-secondary: #000000; --color-text-muted: var(--color-text-secondary); }'
+    const failures = auditContrastFloors(css)
+    expect(failures.some((f) => f.token === 'color-text-muted')).toBe(true)
+  })
+
+  it('flattens a translucent token before measuring it', () => {
+    // A border at rgba(255,255,255,0.04) is invisible; measured unflattened it
+    // would look like pure white and pass.
+    const css = ':root { --color-border: rgba(255, 255, 255, 0.04); }'
+    expect(auditContrastFloors(css).some((f) => f.token === 'color-border')).toBe(true)
   })
 })

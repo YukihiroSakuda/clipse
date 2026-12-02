@@ -7,22 +7,38 @@
   --color-panel-hover:   #1E1E1E;
   /* White-tinted rather than the old cyan tint — cyan on every border/hover
      made the whole app read as one color; white reads as structure instead
-     of a second accent competing with --color-accent. */
-  --color-border:        rgba(255, 255, 255, 0.16);
-  --color-border-subtle: rgba(255, 255, 255, 0.09);
-  --color-border-strong: rgba(255, 255, 255, 0.28);
+     of a second accent competing with --color-accent.
 
-  /* Text */
-  --color-text-primary: #E0F4FF;
-  /* Referenced by Settings' .btn and .value and by Editor's .ocrConsentBody
-     since before this was defined — an undefined custom property drops the
-     declaration silently, so those three elements were inheriting their colour
-     and had been for as long as the references existed. */
-  --color-text-secondary: #8FC4D6;
-  --color-text-muted:   #4A8FA8;
-  /* Faint = de-emphasized but still legible on --color-panel/#141414.
-     (The old #233040 was ~1.5:1 contrast — text/icons in it disappeared.) */
-  --color-text-faint:   #3E5A70;
+     Split by whether a boundary *identifies a control*. WCAG 1.4.11 asks 3:1
+     only of those, which is why --color-divider may stay decorative. The
+     rename matters as much as the value: "border-subtle" read as "a quieter
+     border" and got used as one, on controls that then had no visible edge. */
+  --color-border:        rgba(255, 255, 255, 0.40);  /* 3.13:1 on the hovered surface */
+  --color-divider:       rgba(255, 255, 255, 0.09);  /* decorative separators only */
+  --color-border-subtle: var(--color-divider);       /* retired name; see Task 5 */
+  --color-border-strong: rgba(255, 255, 255, 0.52);  /* 4.17:1 */
+
+  /* Text — three tiers plus disabled, each with a stated job. The figures are
+     the worst of four surfaces (the three solid ones plus the hovered
+     #3F3F3F); src/lib/__tests__/design.audit.test.ts holds them there. */
+  --color-text-primary:  #E0F4FF;  /*  9.30:1 — body, labels, values */
+  /* Hints, explanatory prose, metadata, dates, counts. Also referenced by
+     Settings' .btn and .value and Editor's .ocrConsentBody since before it was
+     defined: an undefined custom property drops the declaration silently, so
+     those three had been inheriting their colour all along. */
+  --color-text-secondary: #8FC4D6; /*  5.53:1 */
+  /* Alias. Two distinguishable tiers will not fit above a 4.5-on-hover floor
+     (#5C9FB8, the obvious middle step, measures 3.56 there), so the middle
+     tiers merged; the name is kept so ~40 references need not change at once.
+     New code uses --color-text-secondary. */
+  --color-text-muted:    var(--color-text-secondary);
+  /* Disabled controls ONLY, which WCAG exempts from contrast. This replaces
+     --color-text-faint, whose failure was its name as much as its 1.88:1:
+     "faint" invited use for anything de-emphasized, including live placeholder
+     text and the gallery's pending-thumbnail icon, neither of which is
+     disabled. Those move to --color-text-secondary. */
+  --color-text-disabled: #54768F;
+  --color-text-faint:    var(--color-text-disabled); /* retired name; see Task 5 */
 
   /* Accent — brighter than the original #00C8E8, which read as dull/
      low-contrast against the near-black panels; same hue, more lightness so
@@ -33,9 +49,14 @@
   --color-accent-alt:   #00FF88;
 
   /* Semantic */
-  --color-success: #00FF88;
-  --color-warning: #FFB800;
-  --color-danger:  #FF3B3B;
+  --color-success: #00FF88;  /* 7.85:1 */
+  --color-warning: #FFB800;  /* 6.07:1 */
+  /* Danger *text and icons*. Ten of its twelve uses are `color:`, four of them
+     inside `.card:hover`, so it has to clear the text floor on the hovered
+     surface — where the spec's #FF6B6B measured 3.79. The saturated red stays
+     where red carries most of the weight, on the fill below. */
+  --color-danger:      #FF9090;  /* 4.84:1 */
+  --color-danger-fill: #FF3B3B;  /* filled destructive buttons; its label's contrast is the requirement */
 
   /* Annotation colors */
   --ann-red:    #FF3B3B;
@@ -51,6 +72,11 @@
   --font-ui:   'JetBrains Mono', 'Cascadia Code', 'Consolas', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
 
+  /* The two smallest steps exist because the module CSS set them in raw pixels
+     28 times over — 17 at 10px and 7 at 9px — with no token to reach for.
+     Task 5 points those at these; no size changes value. */
+  --fs-3xs:  9px;
+  --fs-2xs:  10px;
   --fs-xs:   11px;
   --fs-sm:   12px;
   --fs-base: 13px;
@@ -81,17 +107,23 @@
   --sp-12: 48px;
 
   /* Border radius */
-  --radius-sm:   2px;
-  --radius-md:   2px;
-  --radius-lg:   4px;
-  --radius-xl:   4px;
+  /* Three distinct steps, all still sharp. Four tokens previously held two
+     values (sm/md both 2px, lg/xl both 4px), so the scale carried no
+     information — picking "md" over "sm" changed nothing. --radius-xl is gone:
+     it had zero uses outside its own definition. */
+  --radius-sm:   2px;  /* inputs, tool buttons */
+  --radius-md:   4px;  /* cards, panels */
+  --radius-lg:   6px;  /* modals, floating windows */
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-1: 0 0 0 1px rgba(34, 211, 238, 0.15);
+  /* Black only. --shadow-1 used to be nothing *but* a cyan ring, and 3 and 4
+     carried cyan glows, which made every floating surface read as tinted — a
+     second accent competing with the first. Elevation is depth, not colour. */
+  --shadow-1: 0 0 0 1px rgba(0, 0, 0, 0.5);
   --shadow-2: 0 2px 12px rgba(0, 0, 0, 0.6);
-  --shadow-3: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(34, 211, 238, 0.1);
-  --shadow-4: 0 8px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(34, 211, 238, 0.08);
+  --shadow-3: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.5);
+  --shadow-4: 0 8px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 0, 0, 0.45);
 
   /* Transitions */
   --t-fast:   80ms ease;
