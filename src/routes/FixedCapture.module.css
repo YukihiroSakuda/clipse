@@ -75,9 +75,13 @@
   transition: background var(--t-fast), color var(--t-fast);
 }
 
+/* One treatment for "selected", shared with .presetActive below. The two
+   differed only by a border, which read as two kinds of selection in a 420px
+   window that has just the two segmented controls. */
 .kindActive {
   background: var(--color-accent-dim);
   color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 /* ── Preset grid ── */

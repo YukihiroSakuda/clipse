@@ -126,3 +126,12 @@
   opacity: 1;
   pointer-events: auto;
 }
+
+/* Close discards the pin — the window holds the only copy of its zoom and pan,
+   and there is no undo. It sat at the same weight as Fit and Copy, three
+   identical icons in a 22px row. */
+.toolBtnClose:hover {
+  color: var(--color-danger);
+  background: rgba(var(--color-danger-rgb), 0.16);
+  border-color: rgba(var(--color-danger-rgb), 0.3);
+}
