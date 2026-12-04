@@ -5,6 +5,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
+# Install/refresh dependencies — do this after every pull.
+# `npm run build` is tauri's beforeBuildCommand and runs `tsc` over all of
+# `src`, test files included, so stale node_modules fails the *production*
+# build with type errors in `design.audit.test.ts` and `design/audit.ts` —
+# the only two files using Node APIs, and the ones that need @types/node.
+# Nothing about that error names the real cause.
+npm install
+
 # Frontend dev server only
 npm run dev
 
