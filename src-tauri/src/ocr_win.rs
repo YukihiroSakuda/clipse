@@ -14,7 +14,7 @@
 use windows::core::HSTRING;
 use windows::Globalization::Language;
 use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, SoftwareBitmap};
-use windows::Media::Ocr::OcrEngine;
+use windows::Media::Ocr::{OcrEngine, OcrLine, OcrWord};
 use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
@@ -120,10 +120,15 @@ pub fn recognize(png: &[u8]) -> Result<String, String> {
     let n = lines.Size().unwrap_or(0);
     let mut out = String::new();
     for i in 0..n {
-        if let Ok(text) = lines.GetAt(i).and_then(|l| l.Text()) {
-            out.push_str(&text.to_string_lossy());
-            out.push('\n');
-        }
+        let Ok(line) = lines.GetAt(i) else { continue };
+        // `Text()` is the fallback, not the primary — see `join_words`. A line
+        // whose word geometry can't be read is still worth returning with the
+        // engine's own spacing, which is wrong only for a space-less script.
+        let text = join_words(&line)
+            .or_else(|_| line.Text().map(|t| t.to_string_lossy()))
+            .unwrap_or_default();
+        out.push_str(&text);
+        out.push('\n');
     }
 
     crate::diag::log(&format!(
@@ -135,6 +140,49 @@ pub fn recognize(png: &[u8]) -> Result<String, String> {
     ));
 
     Ok(out.trim_end().to_string())
+}
+
+/// How wide a gap between two recognized words must be, as a fraction of their
+/// height, before it is read as a space the writer actually typed.
+///
+/// A space is about a quarter of an em in most fonts and a word's bounding box
+/// is about an em tall, so a real space lands near 0.25. The engine's own
+/// segmentation of a space-less script leaves neighbouring characters touching
+/// — a pixel or two, under 0.1 at any legible size. 0.15 sits between the two
+/// with room on either side.
+const SPACE_GAP_RATIO: f32 = 0.15;
+
+/// Joins one line's words, inserting a space only where the engine's own
+/// geometry puts one.
+///
+/// Deliberately not `OcrLine::Text()`, for the same reason `recognize` avoids
+/// `OcrResult::Text()` one level up: it joins every word with a single space.
+/// In English that is invisible, because the words had spaces between them
+/// anyway. In Japanese it destroys the output — the recognizer segments a line
+/// into roughly one word per character, so `では実測をどうぞ` comes back as
+/// `で は 実 測 を ど う ぞ`. The words carry bounding boxes, so "was there a space
+/// here?" is answerable from the pixels instead of assumed from the format.
+///
+/// The gap is measured against the taller of the two neighbours rather than a
+/// line-wide font size, which the API does not report: a line mixing Japanese
+/// with smaller Latin text has no single em to scale by.
+fn join_words(line: &OcrLine) -> windows::core::Result<String> {
+    let words = line.Words()?;
+    let n = words.Size()?;
+    let mut out = String::new();
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..n {
+        let word: OcrWord = words.GetAt(i)?;
+        let rect = word.BoundingRect()?;
+        if let Some((right, height)) = prev {
+            if rect.X - right > SPACE_GAP_RATIO * height.max(rect.Height) {
+                out.push(' ');
+            }
+        }
+        out.push_str(&word.Text()?.to_string_lossy());
+        prev = Some((rect.X + rect.Width, rect.Height));
+    }
+    Ok(out)
 }
 
 /// PNG bytes → a `SoftwareBitmap` the engine accepts.
