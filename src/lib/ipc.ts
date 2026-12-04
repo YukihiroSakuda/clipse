@@ -91,19 +91,32 @@ export interface ScrollSettings {
   settle_ms: number
 }
 
-/** Which engine `run_ocr` uses. `windows` is `Windows.Media.Ocr`, which runs
- *  locally and transmits nothing; `codex` and `claude` shell out to a CLI that
- *  sends the image to its provider. `auto` chains the two CLIs, trying `codex`
- *  first — it deliberately does not fall through to `windows`. See
- *  `commands/ocr.rs`. */
-export type OcrEngine = 'auto' | 'windows' | 'codex' | 'claude'
+/** Which engine `run_ocr` uses. Both shell out to a CLI that sends the image
+ *  to its provider; `auto` chains them, trying `codex` first. See
+ *  `commands/ocr.rs`.
+ *
+ *  A `settings.json` can still hold `"windows"`, from the local engine that
+ *  was offered briefly and removed — hence `normalizeEngine`. */
+export type OcrEngine = 'auto' | 'codex' | 'claude'
+
+const OCR_ENGINES: readonly string[] = ['auto', 'codex', 'claude']
+
+/** Maps an unrecognized stored engine to `auto`.
+ *
+ *  `OcrSettings::engine` is a plain `String` on the Rust side, so a value the
+ *  UI no longer offers survives a round trip intact. The backend already
+ *  treats anything unknown as `auto`; without this the `<select>` would have
+ *  no matching option and render **blank**, which reads as a broken control
+ *  rather than as a setting that moved. */
+export function normalizeEngine(engine: string): OcrEngine {
+  return (OCR_ENGINES.includes(engine) ? engine : 'auto') as OcrEngine
+}
 
 export interface OcrSettings {
   engine: OcrEngine
   /** Whether the user has agreed to OCR sending the captured image to the CLI's
    *  provider. Defaults to false, including for existing installs — see
-   *  `OcrSettings::consented` in `settings.rs`. Not consulted for the `windows`
-   *  engine, which sends nothing (`Engine::requires_consent`). */
+   *  `OcrSettings::consented` in `settings.rs`. */
   consented: boolean
 }
 

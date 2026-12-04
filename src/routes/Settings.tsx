@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy, FolderOpen, Loader2, Pencil, RotateCcw, X } from 'lucide-react'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { ipc } from '../lib/ipc'
+import { ipc, normalizeEngine } from '../lib/ipc'
 import type { AppSettings, OcrEngine, OcrEngineStatus, OutputFormat, ShortcutSettings } from '../lib/ipc'
 import { getVersion } from '@tauri-apps/api/app'
 import { checkForUpdate, installUpdate, restartIntoUpdate } from '../lib/updater'
@@ -46,7 +46,13 @@ export default function Settings() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'ok' | 'err'>('idle')
 
   useEffect(() => {
-    ipc.getSettings().then(setSettings).catch(console.error)
+    ipc
+      .getSettings()
+      // An install that selected the short-lived local engine still has
+      // `"windows"` on disk; the dropdown no longer offers it, and an unmatched
+      // value renders the control blank.
+      .then((s) => setSettings({ ...s, ocr: { ...s.ocr, engine: normalizeEngine(s.ocr.engine) } }))
+      .catch(console.error)
   }, [])
 
   const patch = useCallback((p: Partial<AppSettings>) => {
@@ -315,78 +321,70 @@ const handleBrowse = useCallback(async () => {
               onChange={(e) => patch({ ocr: { ...settings.ocr, engine: e.target.value as OcrEngine } })}
             >
               <option value="auto">Auto</option>
-              <option value="windows">Windows OCR</option>
               <option value="claude">Claude Code</option>
               <option value="codex">Codex</option>
             </select>
           </div>
           <p className={styles.hint}>{t('ocrEngineHint', lang)}</p>
 
-          {/* Hidden while the local engine is selected: it is part of Windows
-              and has nothing to install, so a CLI install command sitting under
-              it would be an answer to a question the user did not ask. */}
-          {settings.ocr.engine !== 'windows' && (
+          <div className={styles.row}>
+            <label className={styles.label}>{t('lblOcrCli', lang)}</label>
+            <button
+              className={styles.btn}
+              onClick={recheckEngines}
+              disabled={checking}
+              title="Look for the CLI engines again"
+            >
+              {checking
+                ? <Loader2 size={13} strokeWidth={1.5} style={{ animation: 'spin 1s linear infinite' }} />
+                : <RotateCcw size={13} strokeWidth={1.5} />}
+              <span>Recheck</span>
+            </button>
+          </div>
+
+          {/* The path is shown, not just found/not-found: a user who
+              installed a CLI and is still told it is missing can see what
+              Clipse actually looked at, and one with two installs can see
+              which of them wins. */}
+          <ul className={styles.engineList}>
+            {engines.map((e) => (
+              <li key={e.id} className={styles.engineRow}>
+                {e.path
+                  ? <Check size={13} strokeWidth={2} className={styles.engineFound} />
+                  : <X size={13} strokeWidth={2} className={styles.engineMissing} />}
+                <span className={styles.engineName}>{e.name}</span>
+                {/* Middle-elided, like the gallery's filenames and for the
+                    same reason: a path's two informative ends are the drive
+                    and the executable, and `text-overflow: ellipsis` throws
+                    the second one away. Full value in the tooltip. */}
+                <span className={styles.enginePath} title={e.path ?? undefined}>
+                  {e.path ? truncateMiddle(e.path, PATH_MAX_CHARS) : 'Not found'}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {engines.some((e) => !e.path) && (
             <>
-              <div className={styles.row}>
-                <label className={styles.label}>{t('lblOcrCli', lang)}</label>
-                <button
-                  className={styles.btn}
-                  onClick={recheckEngines}
-                  disabled={checking}
-                  title="Look for the CLI engines again"
-                >
-                  {checking
-                    ? <Loader2 size={13} strokeWidth={1.5} style={{ animation: 'spin 1s linear infinite' }} />
-                    : <RotateCcw size={13} strokeWidth={1.5} />}
-                  <span>Recheck</span>
-                </button>
-              </div>
-
-              {/* The path is shown, not just found/not-found: a user who
-                  installed a CLI and is still told it is missing can see what
-                  Clipse actually looked at, and one with two installs can see
-                  which of them wins. */}
-              <ul className={styles.engineList}>
-                {engines.map((e) => (
-                  <li key={e.id} className={styles.engineRow}>
-                    {e.path
-                      ? <Check size={13} strokeWidth={2} className={styles.engineFound} />
-                      : <X size={13} strokeWidth={2} className={styles.engineMissing} />}
-                    <span className={styles.engineName}>{e.name}</span>
-                    {/* Middle-elided, like the gallery's filenames and for the
-                        same reason: a path's two informative ends are the drive
-                        and the executable, and `text-overflow: ellipsis` throws
-                        the second one away. Full value in the tooltip. */}
-                    <span className={styles.enginePath} title={e.path ?? undefined}>
-                      {e.path ? truncateMiddle(e.path, PATH_MAX_CHARS) : 'Not found'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              {engines.some((e) => !e.path) && (
-                <>
-                  <p className={styles.hint}>{t('ocrCliMissing', lang)}</p>
-                  {engines.filter((e) => !e.path).map((e) => (
-                    <div key={e.id} className={styles.cmdRow}>
-                      {/* Named, because when both are missing this block shows
-                          two commands and nothing else would say which is
-                          which. */}
-                      <span className={styles.cmdFor}>{e.name}</span>
-                      <code className={styles.cmd}>{INSTALL_COMMAND[e.id]}</code>
-                      <button
-                        className={styles.cmdCopy}
-                        onClick={() => copyCommand(e.id)}
-                        title={`Copy the ${e.name} install command`}
-                      >
-                        {copiedCmd === e.id
-                          ? <Check size={12} strokeWidth={2} />
-                          : <Copy size={12} strokeWidth={1.5} />}
-                      </button>
-                    </div>
-                  ))}
-                </>
-              )}
+              <p className={styles.hint}>{t('ocrCliMissing', lang)}</p>
+              {engines.filter((e) => !e.path).map((e) => (
+                <div key={e.id} className={styles.cmdRow}>
+                  {/* Named, because when both are missing this block shows
+                      two commands and nothing else would say which is
+                      which. */}
+                  <span className={styles.cmdFor}>{e.name}</span>
+                  <code className={styles.cmd}>{INSTALL_COMMAND[e.id]}</code>
+                  <button
+                    className={styles.cmdCopy}
+                    onClick={() => copyCommand(e.id)}
+                    title={`Copy the ${e.name} install command`}
+                  >
+                    {copiedCmd === e.id
+                      ? <Check size={12} strokeWidth={2} />
+                      : <Copy size={12} strokeWidth={1.5} />}
+                  </button>
+                </div>
+              ))}
             </>
           )}
 
@@ -398,11 +396,7 @@ const handleBrowse = useCallback(async () => {
             checked={settings.ocr.consented}
             onChange={(v) => patch({ ocr: { ...settings.ocr, consented: v } })}
           />
-          {/* Mirrors `Engine::requires_consent` in `commands/ocr.rs`: the local
-              engine transmits nothing, so "OCR is off until you agree to the
-              image being sent" is simply false while it is selected — and the
-              backend would not refuse the run either. */}
-          {settings.ocr.engine !== 'windows' && !settings.ocr.consented && (
+          {!settings.ocr.consented && (
             <p className={styles.hint}>{t('ocrConsentRevoked', lang)}</p>
           )}
           </div>

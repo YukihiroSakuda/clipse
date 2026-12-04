@@ -12,8 +12,6 @@ mod capture_win;
 #[cfg(target_os = "windows")]
 mod hook_win;
 #[cfg(target_os = "windows")]
-mod ocr_win;
-#[cfg(target_os = "windows")]
 mod scroll_win;
 #[cfg(target_os = "windows")]
 mod record_win;
