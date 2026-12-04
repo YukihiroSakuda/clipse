@@ -92,6 +92,14 @@ webview2-com = "0.38"
 # same crate instance as the COM type it's called on.
 windows-core = "0.61"
 windows = { version = "0.58", features = [
+    # WinRT, for the local OCR engine (`ocr_win.rs`). Verified as the minimal
+    # set: dropping Foundation_Collections breaks every method returning an
+    # IVectorView, which is both `AvailableRecognizerLanguages` and `Lines`.
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Direct3D",

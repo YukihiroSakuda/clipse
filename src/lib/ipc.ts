@@ -91,15 +91,19 @@ export interface ScrollSettings {
   settle_ms: number
 }
 
-/** Which CLI `run_ocr` shells out to. `auto` uses whichever is installed,
- *  trying `codex` first. See `commands/ocr.rs`. */
-export type OcrEngine = 'auto' | 'codex' | 'claude'
+/** Which engine `run_ocr` uses. `windows` is `Windows.Media.Ocr`, which runs
+ *  locally and transmits nothing; `codex` and `claude` shell out to a CLI that
+ *  sends the image to its provider. `auto` chains the two CLIs, trying `codex`
+ *  first — it deliberately does not fall through to `windows`. See
+ *  `commands/ocr.rs`. */
+export type OcrEngine = 'auto' | 'windows' | 'codex' | 'claude'
 
 export interface OcrSettings {
   engine: OcrEngine
   /** Whether the user has agreed to OCR sending the captured image to the CLI's
    *  provider. Defaults to false, including for existing installs — see
-   *  `OcrSettings::consented` in `settings.rs`. */
+   *  `OcrSettings::consented` in `settings.rs`. Not consulted for the `windows`
+   *  engine, which sends nothing (`Engine::requires_consent`). */
   consented: boolean
 }
 

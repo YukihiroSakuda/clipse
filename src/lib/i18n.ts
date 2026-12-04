@@ -26,8 +26,8 @@ const dict = {
     ja: 'スクロール後にキャプチャするまでの待機時間。ページの描画完了を待つためのものです。読み込みが遅い、またはアニメーションのあるページでは値を増やしてください。',
   },
   ocrEngineHint: {
-    en: 'OCR runs through an agentic coding CLI, which must already be installed and signed in. The captured image is sent to its provider (Anthropic or OpenAI) to be read. Auto uses whichever of the two is found on PATH.',
-    ja: 'OCRはエージェント型のコーディングCLIを呼び出して実行します。あらかじめインストールとサインインを済ませておく必要があります。読み取りのため、キャプチャ画像はそのCLIの提供元（Anthropic または OpenAI）へ送信されます。Autoの場合、PATH上で見つかった方を使用します。',
+    en: 'Windows OCR runs on this machine and transmits nothing — no installation, no sign-in. The other two call an agentic coding CLI, which must already be installed and signed in, and send the captured image to its provider (Anthropic or OpenAI) to be read; those are stronger on code, tables and small text. Auto uses whichever of the two CLIs is found on PATH.',
+    ja: 'Windows OCRはこの端末上で実行され、何も送信しません。インストールもサインインも不要です。他の2つはエージェント型のコーディングCLIを呼び出すもので、あらかじめインストールとサインインを済ませておく必要があり、読み取りのためキャプチャ画像はそのCLIの提供元（Anthropic または OpenAI）へ送信されます。コードや表、小さな文字に対してはこれらの方が高精度です。Autoの場合、PATH上で見つかったCLIを使用します。',
   },
   updateHint: {
     en: 'Clipse checks its public GitHub release page. Only the version file is requested — no usage data or capture content is sent. Each update is verified against Clipse’s signing key before it is installed.',
@@ -46,12 +46,12 @@ const dict = {
     ja: '更新をインストールしました。完了するにはClipseを再起動してください。開いているエディタの内容は自動保存されません。',
   },
   ocrConsentBody: {
-    en: 'OCR does not run on this machine. The captured image is sent to an external AI provider — Anthropic or OpenAI, depending on which CLI is used — to be read, and is handled under that provider’s terms and privacy policy. Everything else in Clipse stays on your device. You can withdraw this at any time in Settings.',
-    ja: 'OCRはこの端末では実行されません。読み取りのため、キャプチャ画像は外部のAI提供元（使用するCLIに応じて Anthropic または OpenAI）へ送信され、その提供元の利用規約およびプライバシーポリシーに従って扱われます。Clipseのその他の機能はすべて端末内で完結します。この同意は設定画面でいつでも取り消せます。',
+    en: 'The OCR engine you have selected does not run on this machine. The captured image is sent to an external AI provider — Anthropic or OpenAI, depending on which CLI is used — to be read, and is handled under that provider’s terms and privacy policy. Everything else in Clipse stays on your device. You can withdraw this at any time in Settings, or switch to Windows OCR, which runs on your own machine and sends nothing.',
+    ja: '選択中のOCRエンジンはこの端末では実行されません。読み取りのため、キャプチャ画像は外部のAI提供元（使用するCLIに応じて Anthropic または OpenAI）へ送信され、その提供元の利用規約およびプライバシーポリシーに従って扱われます。Clipseのその他の機能はすべて端末内で完結します。この同意は設定画面でいつでも取り消せます。また、端末内で実行され何も送信しないWindows OCRに切り替えることもできます。',
   },
   ocrConsentRevoked: {
-    en: 'OCR is off. It stays unavailable until you agree to the image being sent to an external AI provider.',
-    ja: 'OCRは無効です。キャプチャ画像を外部のAI提供元へ送信することに同意するまで使用できません。',
+    en: 'This engine is off. It stays unavailable until you agree to the image being sent to an external AI provider — or select Windows OCR, which sends nothing.',
+    ja: 'このエンジンは無効です。キャプチャ画像を外部のAI提供元へ送信することに同意するまで使用できません。何も送信しないWindows OCRを選択することもできます。',
   },
   // The capture toast — the most-seen surface in the app, shown after every
   // single capture. Terse on purpose: it is read in passing, not studied.

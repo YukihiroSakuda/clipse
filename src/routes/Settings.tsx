@@ -260,6 +260,7 @@ const handleBrowse = useCallback(async () => {
               onChange={(e) => patch({ ocr: { ...settings.ocr, engine: e.target.value as OcrEngine } })}
             >
               <option value="auto">Auto</option>
+              <option value="windows">Windows OCR</option>
               <option value="claude">Claude Code</option>
               <option value="codex">Codex</option>
             </select>
@@ -274,7 +275,11 @@ const handleBrowse = useCallback(async () => {
             checked={settings.ocr.consented}
             onChange={(v) => patch({ ocr: { ...settings.ocr, consented: v } })}
           />
-          {!settings.ocr.consented && (
+          {/* Mirrors `Engine::requires_consent` in `commands/ocr.rs`: the local
+              engine transmits nothing, so "OCR is off until you agree to the
+              image being sent" is simply false while it is selected — and the
+              backend would not refuse the run either. */}
+          {settings.ocr.engine !== 'windows' && !settings.ocr.consented && (
             <p className={styles.hint}>{t('ocrConsentRevoked', lang)}</p>
           )}
           </div>

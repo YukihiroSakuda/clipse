@@ -32,11 +32,20 @@ pub async fn set_ocr_consent(granted: bool, app: tauri::AppHandle) -> Result<(),
     crate::settings::persist(&app, &updated)
 }
 
-/// The external CLI that does the reading. Clipse bundles no OCR engine; it
-/// shells out to an agentic coding CLI the user already has installed, which
-/// beats a classic OCR engine on screenshots (mixed fonts, UI chrome, code).
+/// Which engine does the reading.
+///
+/// Two kinds, and the split is load-bearing rather than cosmetic: `Windows`
+/// runs in this process, while both CLIs send the image to their provider. That
+/// is why `requires_consent` exists, and why `run_ocr` picks the engine
+/// *before* it checks consent instead of after.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Engine {
+    /// `Windows.Media.Ocr`, via [`crate::ocr_win`] — local, offline, free, and
+    /// present on every Windows 10/11 machine, so it is the only engine that
+    /// works on an install where neither CLI was ever set up (which is most of
+    /// them, and all Microsoft Store ones). Weaker than an LLM on code,
+    /// tables and small text; see the module docs there.
+    Windows,
     /// `codex exec --image <path> <prompt>` — takes the image as a flag.
     Codex,
     /// `claude -p <prompt>` — Claude Code has **no image flag**, so the image
@@ -47,10 +56,29 @@ enum Engine {
 }
 
 impl Engine {
-    fn program(self) -> &'static str {
+    /// The executable to find on `PATH`, or `None` for an in-process engine.
+    fn program(self) -> Option<&'static str> {
         match self {
+            Engine::Windows => None,
+            Engine::Codex => Some("codex"),
+            Engine::Claude => Some("claude"),
+        }
+    }
+
+    /// How the engine is named to the user in an error.
+    fn label(self) -> &'static str {
+        match self {
+            Engine::Windows => "Windows OCR",
             Engine::Codex => "codex",
             Engine::Claude => "claude",
+        }
+    }
+
+    /// Whether running this engine sends the capture off the machine.
+    fn requires_consent(self) -> bool {
+        match self {
+            Engine::Windows => false,
+            Engine::Codex | Engine::Claude => true,
         }
     }
 }
@@ -88,19 +116,34 @@ fn resolve(program: &str) -> Option<PathBuf> {
     None
 }
 
-/// Picks the engine to run from the `ocr.engine` setting, resolving it to a
-/// real executable. "auto" tries Codex first, so installs that predate Claude
-/// Code support keep the engine they were already using.
-fn pick(preference: &str) -> Result<(Engine, PathBuf), String> {
+/// Picks the engine to run from the `ocr.engine` setting, resolving a CLI
+/// engine to a real executable and an in-process one to `None`. "auto" tries
+/// Codex first, so installs that predate Claude Code support keep the engine
+/// they were already using.
+fn pick(preference: &str) -> Result<(Engine, Option<PathBuf>), String> {
     let candidates: &[Engine] = match preference {
+        "windows" => &[Engine::Windows],
         "codex" => &[Engine::Codex],
         "claude" => &[Engine::Claude],
+        // `auto` deliberately does **not** fall through to the local engine.
+        // It is the chain of LLM engines, and silently dropping to a visibly
+        // weaker one would make a "the OCR got worse" report unattributable.
+        // Appending `Engine::Windows` here is the one-line change that turns
+        // the local engine into a floor for installs with no CLI at all —
+        // held back until its accuracy on real captures has been compared
+        // against the CLIs on a machine that has both.
         _ => &[Engine::Codex, Engine::Claude],
     };
 
     for &engine in candidates {
-        if let Some(path) = resolve(engine.program()) {
-            return Ok((engine, path));
+        match engine.program() {
+            // In-process: nothing to resolve, always available.
+            None => return Ok((engine, None)),
+            Some(program) => {
+                if let Some(path) = resolve(program) {
+                    return Ok((engine, Some(path)));
+                }
+            }
         }
     }
 
@@ -113,11 +156,11 @@ fn pick(preference: &str) -> Result<(Engine, PathBuf), String> {
 
     Err(match candidates {
         [only] => format!(
-            "The `{}` command was not found on PATH. Install it, or pick a different OCR engine in Settings. {RESTART}",
-            only.program()
+            "The `{}` command was not found on PATH. Install it, or pick a different OCR engine in Settings — Windows OCR needs no installation. {RESTART}",
+            only.label()
         ),
         _ => format!(
-            "No OCR engine found. Install the Claude Code CLI (`claude`) or the Codex CLI (`codex`) and make sure it is on PATH. {RESTART}"
+            "No OCR engine found. Either pick Windows OCR in Settings, which needs no installation, or install the Claude Code CLI (`claude`) or the Codex CLI (`codex`) and make sure it is on PATH. {RESTART}"
         ),
     })
 }
@@ -134,18 +177,31 @@ pub async fn run_ocr(image_base64: String, app: tauri::AppHandle) -> Result<Stri
 
     let settings = crate::settings::current(&app);
 
+    // The engine is chosen before consent is tested, because only some engines
+    // transmit anything: gating the local one on an agreement about a
+    // transmission that never happens would be a dialog about nothing.
+    let (engine, exe) = pick(&settings.ocr.engine)?;
+
     // Checked before the image is decoded, written to disk, or handed to
-    // anything: OCR is the only path in Clipse that sends capture content off
-    // the machine, so consent is enforced at the point of transmission rather
-    // than trusted to the caller. The frontend asks and then retries, but a
-    // window that skipped the dialog gets refused here rather than leaking.
-    if !settings.ocr.consented {
+    // anything: the CLI engines are the only paths in Clipse that send capture
+    // content off the machine, so consent is enforced at the point of
+    // transmission rather than trusted to the caller. The frontend asks and
+    // then retries, but a window that skipped the dialog gets refused here
+    // rather than leaking.
+    if engine.requires_consent() && !settings.ocr.consented {
         return Err(CONSENT_REQUIRED.to_string());
     }
 
     let bytes = STANDARD.decode(&image_base64).map_err(|e| e.to_string())?;
 
-    let (engine, exe) = pick(&settings.ocr.engine)?;
+    // The local engine reads the bytes in process: no temp file is written, no
+    // child is spawned, and none of the CLI machinery below (PATHEXT
+    // resolution, CREATE_NO_WINDOW, stdin/stdout plumbing) applies to it.
+    if engine == Engine::Windows {
+        return run_local(bytes).await;
+    }
+
+    let exe = exe.ok_or_else(|| format!("{} has no executable to run", engine.label()))?;
 
     // Own subdirectory rather than the temp root: it becomes the child's
     // working directory, and pointing an agentic CLI at all of %TEMP% makes it
@@ -171,6 +227,11 @@ pub async fn run_ocr(image_base64: String, app: tauri::AppHandle) -> Result<Stri
     let result = tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = Command::new(&exe);
         match engine {
+            // Unreachable: the local engine returned above, before the temp
+            // file and the child. Named explicitly rather than covered by a
+            // wildcard so that a future engine added to the enum is a compile
+            // error here instead of a silently wrong command line.
+            Engine::Windows => unreachable!("the local engine does not run a CLI"),
             Engine::Codex => {
                 cmd.args(["exec", "--image", &image_path.to_string_lossy(), PROMPT]);
             }
@@ -212,13 +273,7 @@ pub async fn run_ocr(image_base64: String, app: tauri::AppHandle) -> Result<Stri
     .await
     .map_err(|e| e.to_string())?;
 
-    let output = result.map_err(|e| {
-        format!(
-            "Failed to run the {} CLI: {}",
-            engine.program(),
-            e
-        )
-    })?;
+    let output = result.map_err(|e| format!("Failed to run the {} CLI: {}", engine.label(), e))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -230,12 +285,31 @@ pub async fn run_ocr(image_base64: String, app: tauri::AppHandle) -> Result<Stri
         };
         crate::diag::log(&format!(
             "ocr: {} exited with {}",
-            engine.program(),
+            engine.label(),
             output.status
         ));
-        return Err(format!("{} CLI error: {}", engine.program(), detail));
+        return Err(format!("{} CLI error: {}", engine.label(), detail));
     }
 
     let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
     Ok(text)
+}
+
+/// Runs the local engine on a blocking thread.
+///
+/// `ocr_win::recognize` drives WinRT async operations with `get()`, which
+/// blocks, and the capture paths run on the async-runtime workers — the same
+/// reason the CLI child above is spawned this way.
+async fn run_local(bytes: Vec<u8>) -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        tauri::async_runtime::spawn_blocking(move || crate::ocr_win::recognize(&bytes))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = bytes;
+        Err("Windows OCR is available only on Windows.".to_string())
+    }
 }

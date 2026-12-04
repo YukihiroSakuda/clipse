@@ -1,10 +1,10 @@
 # Clipse Privacy Policy
 
-**Last updated: 2026-08-26**
+**Last updated: 2026-12-04**
 
 Clipse is a screenshot capture and annotation tool for Windows, published by Yukihiro Sakuda.
 
-This document describes exactly what Clipse does with your data. The short version: **everything stays on your device except OCR, which you must explicitly turn on, and the update check.**
+This document describes exactly what Clipse does with your data. The short version: **everything stays on your device, except the update check and — only if you choose an OCR engine that sends it, which you must explicitly turn on — the image you run OCR on.**
 
 ---
 
@@ -24,17 +24,25 @@ Clipse has no account, no sign-in, and no server of its own. None of the above i
 
 Every capture is copied to the Windows clipboard so you can paste it immediately. This is a local OS facility; Clipse does not send clipboard content anywhere. Note that other software on your machine, or Windows features such as Clipboard History and cross-device sync, may process clipboard content according to their own policies.
 
-## 3. OCR — the one feature that sends your image off the device
+## 3. OCR
 
-Clipse bundles no OCR engine. When you use OCR, Clipse writes the image to a temporary folder and runs an external AI command-line tool that you have installed separately — the Claude Code CLI (Anthropic) or the Codex CLI (OpenAI). **That tool sends the image to its provider to be read.**
+Clipse offers two kinds of OCR engine, and **which one you select decides whether anything leaves your device**. The engine is set in Settings → OCR.
 
-- **OCR is off until you agree.** The first time you run it, Clipse asks, and refuses to proceed until you accept. Existing installations upgrading to this version are asked the same question — no prior consent is assumed.
-- **You can withdraw at any time** in Settings → OCR, which disables the feature again.
+### Windows OCR — nothing is sent
+
+This is the text recognition built into Windows (`Windows.Media.Ocr`). It runs inside Clipse on your own machine: no network request, no external program, and no temporary file. Nothing is transmitted, nothing is asked of you, and it works with no account and no other software installed.
+
+### The CLI engines (Claude Code, Codex, or Auto) — the image is sent to an AI provider
+
+Clipse bundles no AI model. When one of these is selected, Clipse writes the image to a temporary folder and runs an external AI command-line tool that you have installed separately — the Claude Code CLI (Anthropic) or the Codex CLI (OpenAI). **That tool sends the image to its provider to be read.**
+
+- **These engines are off until you agree.** The first time you run one, Clipse asks, and refuses to proceed until you accept. Existing installations upgrading to this version are asked the same question — no prior consent is assumed.
+- **You can withdraw at any time** in Settings → OCR, which disables them again. Windows OCR keeps working either way, since it sends nothing.
 - **The image is handled by that provider under their terms and privacy policy**, not this one. Please read [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) or [OpenAI's privacy policy](https://openai.com/policies/privacy-policy) depending on which tool you use.
 - Clipse does not send anything to Anthropic or OpenAI itself, and has no API key or account with either. It runs the CLI you already installed and signed in to.
-- The temporary image file is written to `%TEMP%\clipse-ocr`.
+- The temporary image file is written to `%TEMP%\clipse-ocr`, and only on this path — Windows OCR writes no file.
 
-If you never turn OCR on, no capture content ever leaves your device through Clipse.
+If you use Windows OCR, or never run OCR at all, no capture content ever leaves your device through Clipse.
 
 ## 4. Diagnostics (`clipse.log`)
 
