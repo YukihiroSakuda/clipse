@@ -11,7 +11,10 @@ pub struct CaptureEntry {
     pub path: String,
     pub filename: String,
     pub created_at: u64,
-    pub thumbnail_base64: String,
+    /// Cache file name of this capture's thumbnail, or `None` when it has not
+    /// been generated yet. Deliberately a reference rather than the bytes —
+    /// see `list_captures` for what carrying them inline cost.
+    pub thumb: Option<String>,
     pub width: u32,
     pub height: u32,
     pub file_type: String, // "image" | "video"
@@ -285,14 +288,37 @@ pub async fn save_image(
 }
 
 /// Lists all captures in the auto-save directory, sorted newest-first.
+///
+/// **Metadata only.** This used to carry each capture's thumbnail inline, as a
+/// base64 PNG in `thumbnail_base64`, which made the response grow linearly with
+/// the history and never stop: measured on a mixed set of real captures, a
+/// thumbnail is ~44 KB of PNG, so 1000 captures put ~58 MB of base64 on the IPC
+/// wire — and, worse, a `data:` URL is not subject to `loading="lazy"`, so the
+/// gallery decoded *every* thumbnail into a bitmap however few were on screen
+/// (1000/1000 at 1000 captures, against the ~88 a viewport actually shows).
+/// Since the gallery window is hidden rather than destroyed on close
+/// (`lib.rs`'s `CloseRequested` handler), that memory was then held for the
+/// rest of the session.
+///
+/// So the thumbnail is referenced, not carried: `thumb` is the cache file's
+/// name, which the gallery turns into a `thumb://` URL (`lib.rs` serves that
+/// scheme out of the cache dir). The browser then lazy-loads it like any other
+/// image, and the response is metadata — ~0.2 MB at 1000 captures.
+///
+/// `thumb` is `None` for a capture whose thumbnail has not been generated yet.
+/// Generation no longer happens inline either: it is spawned onto the rayon
+/// pool and streamed back through `thumbnails-ready` (see
+/// `spawn_thumbnail_generation`), because building them in a sequential loop
+/// cost ~62 ms each — a minute of frozen gallery for a 1000-capture history on
+/// the first run, or after `THUMB_VERSION` invalidates the cache.
 #[command]
 pub async fn list_captures(app: tauri::AppHandle) -> Result<Vec<CaptureEntry>, String> {
-    use base64::{engine::general_purpose::STANDARD, Engine};
-
     let dir = captures_dir(&app)?;
     let cache_dir = thumb_cache_dir(&app)?;
     let favorites = load_favorites(&dir);
     let mut entries: Vec<CaptureEntry> = Vec::new();
+    // Captures with no cached thumbnail yet, as (source, cache file name).
+    let mut pending: Vec<(PathBuf, String)> = Vec::new();
 
     let read = std::fs::read_dir(&dir).map_err(|e| e.to_string())?;
     for entry in read.flatten() {
@@ -325,53 +351,49 @@ pub async fn list_captures(app: tauri::AppHandle) -> Result<Vec<CaptureEntry>, S
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
 
+            // Header read, not a decode — this stays on the fast path.
             let (width, height) = match image::image_dimensions(&path) {
                 Ok(d) => d,
                 Err(_) => continue,
             };
 
-            let cache_path = cache_dir.join(thumb_key(&path, modified, meta.len()));
-            let thumb_bytes = match std::fs::read(&cache_path) {
-                Ok(b) => b,
-                Err(_) => {
-                    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-                    let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
-                    let thumb = img.resize(THUMB_MAX, THUMB_MAX, image::imageops::FilterType::Lanczos3);
-                    let mut buf = Vec::new();
-                    thumb
-                        .write_to(&mut Cursor::new(&mut buf), image::ImageOutputFormat::Png)
-                        .map_err(|e| e.to_string())?;
-                    let _ = std::fs::write(&cache_path, &buf);
-                    buf
-                }
+            let key = thumb_key(&path, modified, meta.len());
+            let thumb = if cache_dir.join(&key).is_file() {
+                Some(key)
+            } else {
+                pending.push((path.clone(), key));
+                None
             };
 
             CaptureEntry {
                 path: path.to_string_lossy().to_string(),
                 filename: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
                 created_at,
-                thumbnail_base64: STANDARD.encode(&thumb_bytes),
+                thumb,
                 width,
                 height,
                 file_type: "image".into(),
                 favorite,
             }
         } else {
-            // Video: look for the first-frame thumbnail saved during recording.
+            // Video: the first-frame thumbnail is written at record time, so
+            // there is nothing to generate here — it is either there or it
+            // isn't, and the gallery falls back to its film placeholder.
             let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
-            let cache_path = cache_dir.join(format!("{}_thumb.png", stem));
-            let (thumbnail_base64, width, height) = if let Ok(thumb_bytes) = std::fs::read(&cache_path) {
+            let key = format!("{}_thumb.png", stem);
+            let cache_path = cache_dir.join(&key);
+            let (thumb, width, height) = if cache_path.is_file() {
                 let (w, h) = image::image_dimensions(&cache_path).unwrap_or((0, 0));
-                (STANDARD.encode(&thumb_bytes), w, h)
+                (Some(key), w, h)
             } else {
-                (String::new(), 0, 0)
+                (None, 0, 0)
             };
 
             CaptureEntry {
                 path: path.to_string_lossy().to_string(),
                 filename: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
                 created_at,
-                thumbnail_base64,
+                thumb,
                 width,
                 height,
                 file_type: "video".into(),
@@ -383,8 +405,300 @@ pub async fn list_captures(app: tauri::AppHandle) -> Result<Vec<CaptureEntry>, S
     }
 
     entries.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+
+    // Newest first here too: the gallery shows that end, so those are the
+    // thumbnails worth having first.
+    if !pending.is_empty() {
+        let order: std::collections::HashMap<&str, usize> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (e.path.as_str(), i))
+            .collect();
+        pending.sort_by_key(|(p, _)| order.get(p.to_string_lossy().as_ref()).copied().unwrap_or(usize::MAX));
+        spawn_thumbnail_generation(app.clone(), cache_dir, pending);
+    }
+
     Ok(entries)
 }
+
+/// One finished thumbnail, as sent to the gallery in a `thumbnails-ready` batch.
+#[derive(Clone, Serialize)]
+pub struct ReadyThumb {
+    /// The capture this belongs to, matching `CaptureEntry::path`.
+    pub path: String,
+    /// The cache file's name, i.e. what `CaptureEntry::thumb` would have held.
+    pub thumb: String,
+}
+
+/// How long finished thumbnails are collected before a batch is emitted. One
+/// event per thumbnail would be thousands of IPC messages on a cold cache; one
+/// event at the end would make the gallery look frozen, which is the thing this
+/// is here to fix. At ~62 ms per thumbnail across 4 cores, this lands roughly
+/// ten at a time.
+const THUMB_BATCH_MS: u64 = 150;
+
+/// Builds the thumbnails `list_captures` found missing, in parallel, streaming
+/// each batch to the gallery as it lands.
+///
+/// Two things about where this runs. It is **not** awaited by `list_captures`:
+/// the gallery is already on screen by then and fills in as the batches arrive.
+/// And the work is on the rayon pool rather than an async-runtime worker — a
+/// cold 1000-capture cache is about a minute of solid CPU, and those are the
+/// threads the capture paths run on (see CLAUDE.md on never blocking them).
+fn spawn_thumbnail_generation(
+    app: tauri::AppHandle,
+    cache_dir: PathBuf,
+    pending: Vec<(PathBuf, String)>,
+) {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    // The draining half parks on a channel for as long as the build takes, so it
+    // gets a blocking thread of its own rather than an async-runtime worker.
+    tauri::async_runtime::spawn_blocking(move || {
+        let (tx, rx) = mpsc::channel::<ReadyThumb>();
+
+        let build_dir = cache_dir.clone();
+        rayon::spawn(move || {
+            use rayon::prelude::*;
+            pending.par_iter().for_each_with(tx, |tx, (src, key)| {
+                if build_thumb_file(src, &build_dir, key).is_some() {
+                    let _ = tx.send(ReadyThumb {
+                        path: src.to_string_lossy().to_string(),
+                        thumb: key.clone(),
+                    });
+                }
+            });
+        });
+
+        // `rx` ends when every per-worker sender has dropped, i.e. when the
+        // parallel build above is done — so this loop needs no other stop
+        // condition and cannot outlive the work.
+        let flush_every = Duration::from_millis(THUMB_BATCH_MS);
+        let mut batch: Vec<ReadyThumb> = Vec::new();
+        let mut last_flush = Instant::now();
+        for ready in rx {
+            batch.push(ready);
+            if last_flush.elapsed() >= flush_every {
+                let _ = app.emit("thumbnails-ready", std::mem::take(&mut batch));
+                last_flush = Instant::now();
+            }
+        }
+        if !batch.is_empty() {
+            let _ = app.emit("thumbnails-ready", batch);
+        }
+    });
+}
+
+/// Renders one capture's thumbnail into the cache. Returns `None` on any
+/// failure — an unreadable or truncated capture simply keeps its placeholder.
+///
+/// Written to a temp file and renamed, so a reader can never be handed a
+/// half-written PNG: the gallery serves these over `thumb://` the moment it is
+/// told they exist, and a torn file would show as a broken image that nothing
+/// would retry. Two gallery opens racing on the same key both produce identical
+/// bytes, so last-writer-wins is harmless.
+fn build_thumb_file(src: &Path, cache_dir: &Path, key: &str) -> Option<()> {
+    let bytes = std::fs::read(src).ok()?;
+    let img = image::load_from_memory(&bytes).ok()?;
+    let thumb = img.resize(THUMB_MAX, THUMB_MAX, image::imageops::FilterType::Lanczos3);
+    let mut buf = Vec::new();
+    thumb
+        .write_to(&mut Cursor::new(&mut buf), image::ImageOutputFormat::Png)
+        .ok()?;
+
+    let tmp = cache_dir.join(format!("{}.{}.part", key, std::process::id()));
+    std::fs::write(&tmp, &buf).ok()?;
+    if std::fs::rename(&tmp, cache_dir.join(key)).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    Some(())
+}
+
+// ===== The `thumb://` scheme =====
+//
+// Thumbnails are referenced by the gallery, not carried to it, so they need a
+// URL the webview can fetch — and that URL is what makes `loading="lazy"` work,
+// which is the whole point of not inlining them (see `list_captures`).
+//
+// A dedicated scheme rather than Tauri's `asset:` protocol: `asset:` would have
+// to be scoped to the cache directory and would then serve *any* file under it,
+// whereas this serves exactly one directory's PNGs and hands the webview no
+// filesystem paths at all. It also needs no capability or fs scope entry; the
+// only config it touches is the CSP's `img-src` in `tauri.conf.json`.
+
+/// Rejects anything that is not a plain cache-file name.
+///
+/// The key crosses from the webview, so it is untrusted: a bare name is the
+/// only accepted shape. Path separators, `..`, absolute paths, NT device paths
+/// and anything not ending in `.png` are refused rather than normalized — the
+/// keys this has to accept are `thumb_key`'s hex (`a1b2c3d4e5f60718.png`) and a
+/// video's `<stem>_thumb.png`, and neither can contain a separator.
+fn valid_thumb_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 260
+        && key.ends_with(".png")
+        && !key.contains('/')
+        && !key.contains('\\')
+        && !key.contains(':')
+        && !key.contains('\0')
+        && !key.split('.').any(|seg| seg.is_empty())
+}
+
+/// Serves one cached thumbnail for the `thumb://` scheme.
+///
+/// `uri_path` is the request URI's path, i.e. `/<key>`, percent-encoded —
+/// a video's thumbnail is named after its capture, so the key can hold spaces
+/// or non-ASCII and has to be decoded before it names a file.
+pub fn serve_thumbnail(app: &tauri::AppHandle, uri_path: &str) -> tauri::http::Response<Vec<u8>> {
+    use tauri::http::{Response, StatusCode};
+
+    let fail = |code: StatusCode| {
+        Response::builder()
+            .status(code)
+            .header("Access-Control-Allow-Origin", "*")
+            .body(Vec::new())
+            .unwrap_or_else(|_| Response::new(Vec::new()))
+    };
+
+    let raw = uri_path.trim_start_matches('/');
+    let Ok(cache_dir) = thumb_cache_dir(app) else {
+        return fail(StatusCode::INTERNAL_SERVER_ERROR);
+    };
+
+    // Both spellings are tried, decoded first. `http::Uri::path()` is defined to
+    // hand back the *raw* path, so decoding is what turns `convertFileSrc`'s
+    // `encodeURIComponent` back into a filename — a video thumbnail is named
+    // after its capture, so the key can hold spaces or non-ASCII. But a webview
+    // that has already decoded it would leave a literal `%` in a renamed
+    // capture's name to be decoded a second time, into something else. Rather
+    // than depend on which it is (the answer is WebView2's, and not checkable
+    // from here), take whichever names a file that exists.
+    let decoded = percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .ok()
+        .map(|s| s.into_owned());
+    let candidates = [decoded.as_deref(), Some(raw)];
+
+    let mut well_formed = false;
+    let mut found: Option<Vec<u8>> = None;
+    for key in candidates.into_iter().flatten() {
+        if !valid_thumb_key(key) {
+            continue;
+        }
+        well_formed = true;
+        if let Ok(bytes) = std::fs::read(cache_dir.join(key)) {
+            found = Some(bytes);
+            break;
+        }
+    }
+    if !well_formed {
+        return fail(StatusCode::BAD_REQUEST);
+    }
+    // 404 rather than an error: a capture whose thumbnail is still being built
+    // is the normal case, and the gallery re-requests it on `thumbnails-ready`.
+    let Some(bytes) = found else {
+        return fail(StatusCode::NOT_FOUND);
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header("Content-Type", "image/png")
+        // Keyed on content (path + mtime + size + THUMB_VERSION), so a given
+        // key's bytes never change — the webview may keep it as long as it likes.
+        .header("Cache-Control", "public, max-age=31536000, immutable")
+        .header("Access-Control-Allow-Origin", "*")
+        .body(bytes)
+        .unwrap_or_else(|_| fail(StatusCode::INTERNAL_SERVER_ERROR))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_the_two_key_shapes_it_has_to_serve() {
+        // `thumb_key`'s hex, and a video's first-frame thumbnail.
+        assert!(valid_thumb_key("a1b2c3d4e5f60718.png"));
+        assert!(valid_thumb_key("clipse_261202_120000_thumb.png"));
+        assert!(valid_thumb_key("スクリーンショット 1_thumb.png"));
+    }
+
+    #[test]
+    fn rejects_traversal_and_absolute_paths() {
+        assert!(!valid_thumb_key("../settings.json"));
+        assert!(!valid_thumb_key("../../../../Windows/System32/config/SAM.png"));
+        assert!(!valid_thumb_key("..\\..\\secrets.png"));
+        assert!(!valid_thumb_key("C:\\Windows\\win.ini.png"));
+        assert!(!valid_thumb_key("/etc/passwd.png"));
+        assert!(!valid_thumb_key("sub/dir/thumb.png"));
+        // A bare `..` segment is what traversal needs, and an empty segment is
+        // what `a..png` / `.png` would smuggle it in as.
+        assert!(!valid_thumb_key("..png"));
+        assert!(!valid_thumb_key(".png"));
+    }
+
+    /// `serve_thumbnail` tries the raw spelling as well as the decoded one, so
+    /// the validator has to hold for a traversal that is still encoded.
+    ///
+    /// Two different things stop those. `..%2F..%2Fsecret.png` has empty
+    /// segments once split on `.`, like any `..`-based attempt. `%2E%2E%2F...`
+    /// has none and *passes* — which is correct and safe: it contains no path
+    /// separator, so it names one literal file inside the cache directory, and
+    /// a percent sequence means nothing to the filesystem. The invariant that
+    /// matters is the one below it: anything that passes cannot leave the
+    /// directory `join` puts it in.
+    #[test]
+    fn an_accepted_key_cannot_escape_its_directory() {
+        assert!(!valid_thumb_key("..%2F..%2Fsecret.png"));
+
+        for key in [
+            "a1b2c3d4e5f60718.png",
+            "%2E%2E%2Fsecret.png",
+            "clipse 1_thumb.png",
+            "スクリーンショット_thumb.png",
+        ] {
+            assert!(valid_thumb_key(key), "{key} should be accepted");
+            let joined = Path::new("/cache").join(key);
+            assert_eq!(
+                joined.parent(),
+                Some(Path::new("/cache")),
+                "{key} escaped its directory as {joined:?}"
+            );
+            assert_eq!(joined.components().count(), 3, "{key} -> {joined:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_non_png_and_empty() {
+        assert!(!valid_thumb_key(""));
+        assert!(!valid_thumb_key("thumb"));
+        assert!(!valid_thumb_key("thumb.exe"));
+        assert!(!valid_thumb_key("thumb.png.exe"));
+        assert!(!valid_thumb_key(&format!("{}.png", "a".repeat(300))));
+    }
+
+    #[test]
+    fn filename_pattern_expands_its_tokens() {
+        let out = format_filename("clipse_{date}{time}", "png");
+        assert!(out.starts_with("clipse_"), "{out}");
+        assert!(out.ends_with(".png"), "{out}");
+        // {date} is YYMMDD and {time} is HHMMSS, so 12 digits between the two.
+        let digits: String = out
+            .trim_start_matches("clipse_")
+            .trim_end_matches(".png")
+            .to_string();
+        assert_eq!(digits.len(), 12, "{out}");
+        assert!(digits.chars().all(|c| c.is_ascii_digit()), "{out}");
+    }
+
+    #[test]
+    fn filename_pattern_without_tokens_is_left_alone() {
+        assert_eq!(format_filename("shot", "jpg"), "shot.jpg");
+    }
+}
+
 
 // ===== Favorites (gallery "important" mark) =====
 //

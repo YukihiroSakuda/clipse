@@ -1,0 +1,90 @@
+# Checks every pull request and every push to main.
+#
+# Until this existed the only workflow was `release.yml`, which runs on a `v*`
+# tag and verifies nothing but `npx tsc --noEmit` — so the 16 frontend test
+# files and the Rust tests only ever ran on someone's machine, if at all, and
+# nothing checked a merge into main. The characterization tests in `src/lib`
+# exist specifically to hold behavior still while the code around them is
+# restructured (see CLAUDE.md); that only works if something runs them.
+#
+# Split in two because the halves want different runners: the frontend is
+# platform-independent and runs on Linux, which is faster and cheaper, while the
+# Rust half has to run on Windows. Most of this backend is behind
+# `#[cfg(target_os = "windows")]` — the overlay pool, the keyboard hook, DXGI
+# capture, the shell drag — and a Linux `cargo check` compiles none of it, so a
+# Linux-only Rust job would pass while the code that actually ships is broken.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same branch makes the previous run's answer irrelevant.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (typecheck + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+  rust:
+    name: Rust (check + tests)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # `tauri build` runs `npm run build` itself, but nothing here does — the
+      # Rust crate embeds `../dist`, so it needs to exist before compiling.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - name: Check
+        working-directory: src-tauri
+        run: cargo check --all-targets
+
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+
+      # Reported, not gated. The crate currently builds with a backlog of
+      # warnings (unused items whose only consumers are `#[cfg]`-ed out, a few
+      # needless `mut`), so `-D warnings` would fail every run from the first
+      # one and teach everybody to ignore the job. Clear that backlog on a
+      # Windows runner — which is where the real list is, since a Linux build
+      # hides most of it — then add `-- -D warnings` here and make it a gate.
+      - name: Clippy (informational)
+        working-directory: src-tauri
+        run: cargo clippy --all-targets
+        continue-on-error: true

@@ -1,3 +1,49 @@
+/* ===== Typeface =====
+   Declared here rather than imported from @fontsource/jetbrains-mono's own
+   stylesheets, for two reasons: those ship `font-display: swap`, which is the
+   one value this app must not use (below), and they pull the cyrillic and greek
+   subsets this UI never renders.
+
+   `font-display: block` because the overlay's hint text uses --font-ui, and a
+   swap reflow would land at exactly the moment of capture — the one window
+   where latency is a feature. `block` holds the first paint briefly instead,
+   which is right for a local same-origin woff2, and its block period is
+   bounded (~3s) so a file that never arrives degrades to Cascadia Code rather
+   than leaving the UI blank. Not `optional`/`fallback`: their ~100ms window
+   would silently ship the fallback metrics on a cold start.
+
+   700 is included because five module-CSS rules ask for it; without the real
+   face a monospace bold is synthesised, which widens the advance and breaks
+   the columns the font is here to keep. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+}
+
 /* ===== Design Tokens — Techy Solid ===== */
 :root {
   /* Backgrounds */
@@ -7,17 +53,40 @@
   --color-panel-hover:   #1E1E1E;
   /* White-tinted rather than the old cyan tint — cyan on every border/hover
      made the whole app read as one color; white reads as structure instead
-     of a second accent competing with --color-accent. */
-  --color-border:        rgba(255, 255, 255, 0.16);
-  --color-border-subtle: rgba(255, 255, 255, 0.09);
-  --color-border-strong: rgba(255, 255, 255, 0.28);
+     of a second accent competing with --color-accent.
 
-  /* Text */
-  --color-text-primary: #E0F4FF;
-  --color-text-muted:   #4A8FA8;
-  /* Faint = de-emphasized but still legible on --color-panel/#141414.
-     (The old #233040 was ~1.5:1 contrast — text/icons in it disappeared.) */
-  --color-text-faint:   #3E5A70;
+     Split by whether a boundary *identifies a control*. WCAG 1.4.11 asks 3:1
+     only of those, which is why --color-divider may stay decorative. The
+     rename matters as much as the value: "border-subtle" read as "a quieter
+     border" and got used as one, on controls that then had no visible edge. */
+  --color-border:        rgba(255, 255, 255, 0.40);  /* 3.13:1 on the hovered surface */
+  --color-divider:       rgba(255, 255, 255, 0.09);  /* decorative separators only */
+  --color-border-strong: rgba(255, 255, 255, 0.52);  /* 4.17:1 */
+
+  /* Text — three tiers plus disabled, each with a stated job. The figures are
+     the worst of four surfaces (the three solid ones plus the hovered
+     #3F3F3F); src/lib/__tests__/design.audit.test.ts holds them there. */
+  --color-text-primary:  #E0F4FF;  /*  9.30:1 — body, labels, values */
+  /* Hints, explanatory prose, metadata, dates, counts. Also referenced by
+     Settings' .btn and .value and Editor's .ocrConsentBody since before it was
+     defined: an undefined custom property drops the declaration silently, so
+     those three had been inheriting their colour all along. */
+  --color-text-secondary: #8FC4D6; /*  5.53:1 */
+  /* Alias. Two distinguishable tiers will not fit above a 4.5-on-hover floor
+     (#5C9FB8, the obvious middle step, measures 3.56 there), so the middle
+     tiers merged; the name is kept so ~40 references need not change at once.
+     New code uses --color-text-secondary. */
+  --color-text-muted:    var(--color-text-secondary);
+  /* Disabled controls ONLY, which WCAG exempts from contrast.
+     This replaces the token previously named "faint", whose failure was its
+     name as much as its 1.88:1: the name invited use for anything
+     de-emphasized, and when every one of its 17 sites was checked, NONE was a
+     disabled control — they were placeholder text, empty-state icons, a
+     spinner, the gallery's pending-thumbnail icon. All of those moved to
+     --color-text-secondary. Nothing uses this token yet: disabled controls in
+     this app are styled with opacity, not a colour. It is declared so the job
+     has a home when one of them wants a colour. */
+  --color-text-disabled: #54768F;
 
   /* Accent — brighter than the original #00C8E8, which read as dull/
      low-contrast against the near-black panels; same hue, more lightness so
@@ -27,10 +96,31 @@
   --color-accent-dim:   rgba(34, 211, 238, 0.12);
   --color-accent-alt:   #00FF88;
 
+  /* Channel triplets. CSS cannot build an rgba() from a hex custom property,
+     and ~70 of the module-CSS literals were nothing but an existing token's
+     colour at a different alpha — the accent at nine alphas, the danger red at
+     eight. The channels are the token; `rgba(var(--x-rgb), α)` is the usage. */
+  --color-white-rgb:  255, 255, 255;
+  --color-black-rgb:  0, 0, 0;
+  --color-panel-rgb:  20, 20, 20;
+  --color-accent-rgb: 34, 211, 238;
+  --color-danger-rgb: 255, 59, 59;
+  --color-success-rgb: 0, 255, 136;
+
+  /* The hover tint, named. SURFACES in src/lib/design/audit.ts derives its
+     fourth surface (#3F3F3F) from this over --color-surface, which is why
+     every token is measured against it. */
+  --color-hover: rgba(var(--color-white-rgb), 0.08);
+
   /* Semantic */
-  --color-success: #00FF88;
-  --color-warning: #FFB800;
-  --color-danger:  #FF3B3B;
+  --color-success: #00FF88;  /* 7.85:1 */
+  --color-warning: #FFB800;  /* 6.07:1 */
+  /* Danger *text and icons*. Ten of its twelve uses are `color:`, four of them
+     inside `.card:hover`, so it has to clear the text floor on the hovered
+     surface — where the spec's #FF6B6B measured 3.79. The saturated red stays
+     where red carries most of the weight, on the fill below. */
+  --color-danger:      #FF9090;  /* 4.84:1 */
+  --color-danger-fill: #FF3B3B;  /* filled destructive buttons; its label's contrast is the requirement */
 
   /* Annotation colors */
   --ann-red:    #FF3B3B;
@@ -43,9 +133,25 @@
   --ann-black:  #050709;
 
   /* Typography */
-  --font-ui:   'JetBrains Mono', 'Cascadia Code', 'Consolas', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+  /* UI chrome. Latin comes from the bundled JetBrains Mono above; Japanese
+     comes from a named Windows face rather than whatever the browser reaches
+     for. None of JetBrains Mono, Cascadia Code or Consolas carries a Japanese
+     glyph, so a label like `保存先フォルダ  デフォルト（アプリデータ）` has
+     always been set in two faces with different metrics — the change here is
+     that we pick the pairing instead of inheriting it. A monospace CJK face
+     (Sarasa Gothic, UDEV Gothic) would suit the identity better but costs
+     megabytes against a 4.6MB app and a Store listing. */
+  --font-ui:   'JetBrains Mono', 'BIZ UDGothic', 'Yu Gothic UI', Meiryo, 'Cascadia Code', Consolas, monospace;
+  /* Tabular data where columns must line up and no Japanese appears: file
+     paths, hex values, dimensions, OCR output. Deliberately has no Japanese
+     face — a proportional fallback here would break the alignment. */
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
 
+  /* The two smallest steps exist because the module CSS set them in raw pixels
+     28 times over — 17 at 10px and 7 at 9px — with no token to reach for.
+     Task 5 points those at these; no size changes value. */
+  --fs-3xs:  9px;
+  --fs-2xs:  10px;
   --fs-xs:   11px;
   --fs-sm:   12px;
   --fs-base: 13px;
@@ -54,6 +160,10 @@
   --fs-xl:   20px;
 
   --fw-normal:   400;
+  /* Alias of --fw-normal. Gallery.module.css has referenced this spelling all
+     along; defining it is cheaper than renaming the reference, and both names
+     reading the same value is what a reader expects of them anyway. */
+  --fw-regular:  400;
   --fw-medium:   500;
   --fw-semibold: 600;
 
@@ -72,17 +182,23 @@
   --sp-12: 48px;
 
   /* Border radius */
-  --radius-sm:   2px;
-  --radius-md:   2px;
-  --radius-lg:   4px;
-  --radius-xl:   4px;
+  /* Three distinct steps, all still sharp. Four tokens previously held two
+     values (sm/md both 2px, lg/xl both 4px), so the scale carried no
+     information — picking "md" over "sm" changed nothing. --radius-xl is gone:
+     it had zero uses outside its own definition. */
+  --radius-sm:   2px;  /* inputs, tool buttons */
+  --radius-md:   4px;  /* cards, panels */
+  --radius-lg:   6px;  /* modals, floating windows */
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-1: 0 0 0 1px rgba(34, 211, 238, 0.15);
+  /* Black only. --shadow-1 used to be nothing *but* a cyan ring, and 3 and 4
+     carried cyan glows, which made every floating surface read as tinted — a
+     second accent competing with the first. Elevation is depth, not colour. */
+  --shadow-1: 0 0 0 1px rgba(0, 0, 0, 0.5);
   --shadow-2: 0 2px 12px rgba(0, 0, 0, 0.6);
-  --shadow-3: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(34, 211, 238, 0.1);
-  --shadow-4: 0 8px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(34, 211, 238, 0.08);
+  --shadow-3: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.5);
+  --shadow-4: 0 8px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 0, 0, 0.45);
 
   /* Transitions */
   --t-fast:   80ms ease;
@@ -149,11 +265,11 @@ input, textarea {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--color-white-rgb), 0.14);
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-faint);
+  background: rgba(var(--color-white-rgb), 0.28);
 }
 
 /* ===== Focus ===== */

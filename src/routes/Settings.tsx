@@ -37,6 +37,10 @@ const handleBrowse = useCallback(async () => {
     if (picked) patch({ save_dir: picked })
   }, [settings?.save_dir, patch])
 
+  const handleOpenLog = useCallback(() => {
+    ipc.openLogFolder().catch(console.error)
+  }, [])
+
   const handleSave = useCallback(async () => {
     if (!settings) return
     setSaveStatus('saving')
@@ -93,6 +97,7 @@ const handleBrowse = useCallback(async () => {
         {/* ── Language ── */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Language</h2>
+          <div className={styles.sectionBody}>
 
           <div className={styles.row}>
             <label className={styles.label}>{t('lblExplanatoryText', lang)}</label>
@@ -105,11 +110,13 @@ const handleBrowse = useCallback(async () => {
               <option value="ja">日本語</option>
             </select>
           </div>
+          </div>
         </section>
 
         {/* ── Saving ── */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Saving</h2>
+          <div className={styles.sectionBody}>
 
           <div className={styles.row}>
             <label className={styles.label}>{t('lblSaveFolder', lang)}</label>
@@ -164,11 +171,13 @@ const handleBrowse = useCallback(async () => {
               onChange={(v) => patch({ jpeg_quality: v })}
             />
           )}
+          </div>
         </section>
 
         {/* ── Behavior ── */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Behavior</h2>
+          <div className={styles.sectionBody}>
 
           <Toggle
             label={t('lblOpenEditorAfterCapture', lang)}
@@ -186,11 +195,13 @@ const handleBrowse = useCallback(async () => {
             checked={settings.launch_on_startup}
             onChange={(v) => patch({ launch_on_startup: v })}
           />
+          </div>
         </section>
 
         {/* ── Global shortcuts ── */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Global shortcuts</h2>
+          <div className={styles.sectionBody}>
 
           <ShortcutRow
             label={t('lblShortcutCapture', lang)}
@@ -215,11 +226,13 @@ const handleBrowse = useCallback(async () => {
             isDefault={settings.shortcuts.quick_menu === DEFAULT_SHORTCUTS.quick_menu}
           />
           <p className={styles.hint}>{t('shortcutsHint', lang)}</p>
+          </div>
         </section>
 
         {/* ── Scrolling capture ── */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Scrolling capture</h2>
+          <div className={styles.sectionBody}>
 
           <SliderRow
             label={t('lblWaitTime', lang)}
@@ -231,11 +244,13 @@ const handleBrowse = useCallback(async () => {
             onChange={(v) => patch({ scroll: { ...settings.scroll, settle_ms: v } })}
           />
           <p className={styles.hint}>{t('scrollSettleHint', lang)}</p>
+          </div>
         </section>
 
         {/* ── OCR ── */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>OCR</h2>
+          <div className={styles.sectionBody}>
 
           <div className={styles.row}>
             <label className={styles.label}>{t('lblOcrEngine', lang)}</label>
@@ -262,6 +277,26 @@ const handleBrowse = useCallback(async () => {
           {!settings.ocr.consented && (
             <p className={styles.hint}>{t('ocrConsentRevoked', lang)}</p>
           )}
+          </div>
+        </section>
+
+        {/* ── Diagnostics ──
+            `clipse.log` is written so a user hitting a capture bug can send it
+            (see diag.rs), which until now meant being told to go find a path
+            under %APPDATA%. This is the only way to it from the UI. */}
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Diagnostics</h2>
+          <div className={styles.sectionBody}>
+
+          <div className={styles.row}>
+            <label className={styles.label}>{t('lblDiagLog', lang)}</label>
+            <button className={styles.btn} onClick={handleOpenLog} title="Show clipse.log in Explorer">
+              <FolderOpen size={13} strokeWidth={1.5} />
+              <span>Show log</span>
+            </button>
+          </div>
+          <p className={styles.hint}>{t('diagLogHint', lang)}</p>
+          </div>
         </section>
 
         {/* ── Updates ── */}
@@ -313,6 +348,7 @@ function UpdateSection({ lang }: { lang: Lang }) {
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Updates</h2>
+      <div className={styles.sectionBody}>
 
       <div className={styles.row}>
         <label className={styles.label}>{t('lblCurrentVersion', lang)}</label>
@@ -348,6 +384,7 @@ function UpdateSection({ lang }: { lang: Lang }) {
       {state.status === 'ready' && <p className={styles.hint}>{t('updateReady', lang)}</p>}
       {state.status === 'error' && <p className={styles.hint}>{state.message}</p>}
       {state.status === 'idle' && <p className={styles.hint}>{t('updateHint', lang)}</p>}
+      </div>
     </section>
   )
 }

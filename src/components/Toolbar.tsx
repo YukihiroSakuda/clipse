@@ -28,11 +28,11 @@ interface Props {
  *  instead of one flat list of 12 icons. */
 type ToolGroup = 'select' | 'shape' | 'note' | 'emphasis' | 'privacy' | 'image'
 
-const TOOLS: { id: AnnotationTool; icon: React.ReactNode; label: string; group: ToolGroup; key?: string; keyLabel?: string }[] = [
+const TOOLS: { id: AnnotationTool; icon: React.ReactNode; label: string; group: ToolGroup; key?: string }[] = [
   // `key` is the literal `e.key` value FKEY_TO_TOOL matches against (a plain
-  // space for the spacebar); `keyLabel` is only the on-button badge text —
-  // rendering a raw space there would show up as an empty-looking badge.
-  { id: 'select',    icon: <MousePointer2 size={16} strokeWidth={1.5} />, label: 'Select (Space)',   key: ' ', keyLabel: 'Spc', group: 'select' },
+  // space for the spacebar). It is no longer rendered: `label` already names
+  // the shortcut and is the button's title, so the rail stays icons only.
+  { id: 'select',    icon: <MousePointer2 size={16} strokeWidth={1.5} />, label: 'Select (Space)',   key: ' ', group: 'select' },
   { id: 'arrow',     icon: <ArrowUpRight  size={16} strokeWidth={2} />,   label: 'Arrow (F1)',       key: 'F1',  group: 'shape' },
   { id: 'pen',       icon: <Pencil        size={16} strokeWidth={1.5} />, label: 'Pen (F2)',         key: 'F2',  group: 'shape' },
   { id: 'rect',      icon: <Square        size={16} strokeWidth={1.5} />, label: 'Rect (F3)',        key: 'F3',  group: 'shape' },
@@ -133,7 +133,7 @@ export default function Toolbar({ activeTool, onTool }: Props) {
     <div className={styles.root} onMouseDown={preventFocusSteal}>
       <div className={styles.toolColumn}>
         {/* ── Tools, grouped (see ToolGroup) ── */}
-        {TOOLS.map(({ id, icon, label, key, keyLabel, group }, i) => (
+        {TOOLS.map(({ id, icon, label, group }, i) => (
           <Fragment key={id}>
             {i > 0 && group !== TOOLS[i - 1].group && <div className={styles.sepH} />}
             <button
@@ -141,7 +141,6 @@ export default function Toolbar({ activeTool, onTool }: Props) {
               onClick={() => onTool(id)}
               title={label}
             >
-              {key && <span className={styles.toolKey}>{keyLabel ?? key}</span>}
               {icon}
             </button>
           </Fragment>

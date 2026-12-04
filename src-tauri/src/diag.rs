@@ -50,6 +50,51 @@ pub async fn log_diag(window: tauri::WebviewWindow, message: String) -> Result<(
     Ok(())
 }
 
+/// Shows `clipse.log` in the file manager, selected.
+///
+/// This exists because the rest of this module is pointless without it: the log
+/// is written so that "an affected user can just send that file", and until
+/// now nothing in the UI said where it was — a capture bug got triaged by
+/// asking the user to find a path under `%APPDATA%` they had never been told.
+/// Settings → Diagnostics is the way there.
+///
+/// The file is *selected* rather than the folder merely opened, since the app
+/// data directory also holds `settings.json` and the capture folder, and the
+/// one file worth sending should not have to be picked out of them. Falls back
+/// to opening the directory when the log does not exist yet (a session in which
+/// nothing has been logged).
+#[tauri::command]
+pub async fn open_log_folder(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = LOG_PATH.get().filter(|p| p.is_file());
+
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("explorer");
+        match file {
+            // One token, comma included — `explorer` parses `/select,<path>` as
+            // a single argument and ignores a split one.
+            Some(p) => cmd.arg(format!("/select,{}", p.display())),
+            None => cmd.arg(&dir),
+        };
+        // `explorer` exits non-zero even when it succeeded, so only the spawn
+        // itself is checked.
+        cmd.spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let target = file.map(|p| p.to_path_buf()).unwrap_or(dir);
+        std::process::Command::new("open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Appends one timestamped line to the diagnostics log, rotating to
 /// `clipse.log.1` when the file exceeds `MAX_LOG_BYTES`. Best-effort: any I/O
 /// failure is swallowed — diagnostics must never break the capture path.

@@ -53,6 +53,14 @@ const dict = {
     en: 'OCR is off. It stays unavailable until you agree to the image being sent to an external AI provider.',
     ja: 'OCRは無効です。キャプチャ画像を外部のAI提供元へ送信することに同意するまで使用できません。',
   },
+  // The capture toast — the most-seen surface in the app, shown after every
+  // single capture. Terse on purpose: it is read in passing, not studied.
+  toastCopied:      { en: 'Copied', ja: 'コピーしました' },
+  toastClickToEdit: { en: 'Click to edit', ja: 'クリックで編集' },
+  diagLogHint: {
+    en: 'Clipse records the decisions behind each capture (monitor geometry, which capture path ran) in clipse.log. Attaching it to a bug report is usually what makes a capture problem diagnosable. It holds geometry and code paths only — no window titles and no image data.',
+    ja: 'Clipseは各キャプチャの判断内容（モニタの座標情報、どのキャプチャ経路が使われたか）を clipse.log に記録しています。不具合を報告する際にこのファイルを添付していただくと、原因の特定がしやすくなります。記録されるのは座標情報と処理経路のみで、ウィンドウのタイトルや画像データは含まれません。',
+  },
   overlayHintRegion: {
     en: 'Click to capture · Scroll to narrow · Drag for free region (Shift: square) · R ratio · L last size · Shift+L last region · S scrolling capture · Esc to cancel',
     ja: 'クリックでキャプチャ · スクロールで絞り込み · ドラッグで自由選択(Shiftで正方形) · Rで比率 · Lで前回サイズ · Shift+Lで前回位置 · Sでスクロールキャプチャ · Escでキャンセル',
@@ -121,6 +129,7 @@ const dict = {
   lblWaitTime:        { en: 'Wait time',          ja: '待機時間' },
   lblOcrEngine:       { en: 'Engine',             ja: 'エンジン' },
   lblOcrConsent:      { en: 'Send images for OCR', ja: 'OCRのため画像を送信' },
+  lblDiagLog:         { en: 'Diagnostics log',   ja: '診断ログ' },
   lblCurrentVersion:  { en: 'Current version',    ja: '現在のバージョン' },
   lblUpdateCheck:     { en: 'Updates',            ja: '更新' },
   lblShortcutCapture:   { en: 'Region capture',   ja: '領域キャプチャ' },

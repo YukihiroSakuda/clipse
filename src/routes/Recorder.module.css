@@ -21,7 +21,7 @@
   font-weight: var(--fw-semibold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
 }
 
@@ -38,9 +38,9 @@
 }
 
 .closeBtn:hover {
-  background: rgba(255, 59, 59, 0.12);
+  background: rgba(var(--color-danger-rgb), 0.12);
   color: var(--color-danger);
-  border-color: rgba(255, 59, 59, 0.3);
+  border-color: rgba(var(--color-danger-rgb), 0.3);
 }
 
 .body {
@@ -76,7 +76,7 @@
   border: 1px solid transparent;
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   transition: background var(--t-fast), border-color var(--t-fast);
 }
 
@@ -140,8 +140,8 @@
 }
 
 .doneBtn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
 }
 
 .doneNew {
@@ -174,7 +174,7 @@
   display: flex;
   gap: 2px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
   padding: 2px;
 }
@@ -203,7 +203,7 @@
   height: 28px;
   padding: 0 var(--sp-2);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-size: var(--fs-xs);
@@ -240,12 +240,12 @@
   align-items: center;
   gap: 3px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--color-text-muted);
   background: var(--color-surface);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-divider);
 }
 
 /* ── Record / Stop buttons ── */
@@ -264,9 +264,13 @@
   transition: opacity var(--t-fast), background var(--t-fast);
 }
 
+/* --color-danger-fill, not --color-danger: the latter was lightened to #FF9090
+   so danger *text* could clear its floor, which turned this one solid red fill
+   pale and dropped its label to 1.92:1. The fill keeps the saturated red and
+   the label goes dark against it. */
 .recBtn {
-  color: #fff;
-  background: var(--color-danger);
+  color: var(--color-bg);
+  background: var(--color-danger-fill);
 }
 
 .recBtn:hover {
@@ -294,7 +298,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--color-danger);
+  background: var(--color-danger-fill);
   flex-shrink: 0;
   animation: recPulse 1.2s ease-in-out infinite;
 }
@@ -313,8 +317,8 @@
 
 .fmtBadge {
   font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--color-accent);
+  font-size: var(--fs-2xs);
+  color: var(--color-text-secondary);
   background: var(--color-accent-dim);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
@@ -322,7 +326,7 @@
 
 /* ── Messages ── */
 .message {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   color: var(--color-text-muted);
   overflow: hidden;
@@ -335,15 +339,15 @@
 }
 
 .hint {
-  font-size: 10px;
-  color: var(--color-text-faint);
+  font-size: var(--fs-2xs);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
 }
 
 /* Hint shown while recording: the screenshot hotkey also stops the recording. */
 .stopKeyHint {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-medium);
   color: var(--color-text-muted);
   text-align: center;
@@ -358,5 +362,5 @@
 }
 
 .minimized .stopKeyHint {
-  font-size: 9px;
+  font-size: var(--fs-3xs);
 }

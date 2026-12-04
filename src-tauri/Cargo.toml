@@ -1,6 +1,6 @@
 [package]
 name = "clipse"
-version = "0.7.19"
+version = "0.7.20"
 edition = "2021"
 
 [lib]
@@ -64,6 +64,14 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 gif = "0.13"
 parking_lot = "0.12"
+# Thumbnail generation only (commands/storage.rs). A cold cache is ~62 ms of
+# decode + Lanczos3 + encode per capture, so a 1000-capture history is about a
+# minute single-threaded; this is what splits it across cores. Already in the
+# tree as an `image` dependency, so it adds no new crates to the build.
+rayon = "1.10"
+# Decoding the `thumb://` request path (commands/storage.rs). Already in the
+# tree via tauri/url, so it adds no new crates.
+percent-encoding = "2"
 # Matches the COINIT_MULTITHREADED apartment model uia_win.rs already
 # initializes tokio's blocking-pool threads with. trash's default feature
 # instead requests STA (coinit_apartmentthreaded); re-requesting a *different*

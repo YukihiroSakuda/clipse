@@ -68,16 +68,16 @@
   height: 22px;
   padding: 0 5px;
   border-radius: 4px;
-  color: var(--color-accent);
-  font-size: 10px;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
   border: 1px solid transparent;
   transition: background var(--t-fast), border-color var(--t-fast);
 }
 
 .toolBtn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(var(--color-white-rgb), 0.16);
+  border-color: rgba(var(--color-white-rgb), 0.25);
 }
 
 .toolBtn:disabled {
@@ -105,7 +105,7 @@
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  color: var(--color-accent);
+  color: var(--color-text-secondary);
   background: rgba(16, 16, 20, 0.72);
   border: 1px solid transparent;
   cursor: nwse-resize;
@@ -125,4 +125,13 @@
 .resizeHandleActive {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Close discards the pin — the window holds the only copy of its zoom and pan,
+   and there is no undo. It sat at the same weight as Fit and Copy, three
+   identical icons in a 22px row. */
+.toolBtnClose:hover {
+  color: var(--color-danger);
+  background: rgba(var(--color-danger-rgb), 0.16);
+  border-color: rgba(var(--color-danger-rgb), 0.3);
 }

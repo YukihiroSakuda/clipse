@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { Camera, Check, Copy, Edit3, Film, Folder, FolderOpen, Image as ImageIcon, LayoutGrid, Link2, Loader2, Pencil, Pin as PinIcon, Play, Search, Star, Trash2, X } from 'lucide-react'
-import { ipc } from '../lib/ipc'
-import type { CaptureEntry } from '../lib/ipc'
+import { ipc, thumbUrl } from '../lib/ipc'
+import { truncateMiddle } from '../lib/truncate'
+import type { CaptureEntry, ReadyThumb } from '../lib/ipc'
 import { useStore } from '../lib/store'
 import { usePrintScreenKey } from '../lib/usePrintScreenKey'
 import HelpModal from '../components/HelpModal'
@@ -20,8 +21,21 @@ const GRID_COLUMNS = 4
  *  still selects instead of launching a file drag. */
 const DRAG_THRESHOLD = 5
 
+/** How many characters of a filename a card shows before the middle is cut.
+ *
+ *  Every capture is `clipse_YYMMDD_HHMMSS.png`, so the only part that tells one
+ *  from another is the tail — which is exactly what `text-overflow: ellipsis`
+ *  throws away, leaving twelve cards reading alike. Sized for the ~146px a card
+ *  gives the name at `--fs-xs` in a monospace face; the full name stays in the
+ *  `title`, and CSS still clips as a backstop if the estimate is generous.
+ *
+ *  Kept a little under what fits: when CSS clipping does kick in the card shows
+ *  two ellipses, one from here and one from `text-overflow`, which reads worse
+ *  than either alone. */
+const FILENAME_CHARS = 20
+
 export default function Gallery() {
-  const { captures, setCaptures } = useStore()
+  const { captures, setCaptures, applyReadyThumbs } = useStore()
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
   // The keyboard cursor: which card the arrow keys move from and Enter opens.
   // Kept separate from `selectedPaths` because that is a multi-selection (Ctrl+
@@ -63,6 +77,18 @@ export default function Gallery() {
     listen<void>('capture-saved', () => refresh()).then(fn => { unlistenRef.current = fn })
     return () => { unlistenRef.current?.() }
   }, [refresh])
+
+  // `list_captures` answers with metadata only and builds the missing
+  // thumbnails afterwards, in parallel, so they land here in batches rather
+  // than being part of the list (see `commands::storage::list_captures`). Until
+  // a capture's batch arrives its card shows a placeholder.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null
+    let disposed = false
+    listen<ReadyThumb[]>('thumbnails-ready', (e) => applyReadyThumbs(e.payload))
+      .then((fn) => { if (disposed) fn(); else unlisten = fn })
+    return () => { disposed = true; unlisten?.() }
+  }, [applyReadyThumbs])
 
   // The window is hidden, not destroyed, between appearances (tray-resident —
   // see `window::show_panel`), so without this the keyboard cursor would stay
@@ -468,6 +494,9 @@ export default function Gallery() {
       {/* ── Filter / search bar ── */}
       {!loading && captures.length > 0 && (
         <div className={styles.filterBar}>
+          {/* Both filters are segmented controls of the same shape, so without
+              a rule between them the six pills read as one control. */}
+          <div className={styles.filterGroups}>
           <div className={styles.typeToggle}>
             <button
               className={`${styles.typeBtn} ${typeFilter === 'all' ? styles.typeActive : ''}`}
@@ -494,6 +523,7 @@ export default function Gallery() {
               <span className={styles.typeCount}>{videoCount}</span>
             </button>
           </div>
+          <div className={styles.filterSep} />
           <div className={styles.typeToggle}>
             <button
               className={`${styles.typeBtn} ${importantFilter === 'all' ? styles.typeActive : ''}`}
@@ -518,6 +548,7 @@ export default function Gallery() {
               Other
               <span className={styles.typeCount}>{otherCount}</span>
             </button>
+          </div>
           </div>
           <div className={styles.searchBox}>
             <Search size={13} strokeWidth={1.5} className={styles.searchIcon} />
@@ -569,11 +600,11 @@ export default function Gallery() {
       <main className={styles.main}>
         {loading ? (
           <div className={styles.empty}>
-            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-faint)', animation: 'spin 1s linear infinite' }} />
+            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-secondary)', animation: 'spin 1s linear infinite' }} />
           </div>
         ) : captures.length === 0 ? (
           <div className={styles.empty}>
-            <FolderOpen size={36} strokeWidth={1} style={{ color: 'var(--color-text-faint)' }} />
+            <FolderOpen size={36} strokeWidth={1} style={{ color: 'var(--color-text-secondary)' }} />
             <p className={styles.emptyText}>No captures yet</p>
             <p className={styles.emptyHint}>Press PrintScreen to capture</p>
             <button className={styles.emptyBtn} onClick={handleNewCapture} title="New capture">
@@ -583,7 +614,7 @@ export default function Gallery() {
           </div>
         ) : visibleCaptures.length === 0 ? (
           <div className={styles.empty}>
-            <Search size={32} strokeWidth={1} style={{ color: 'var(--color-text-faint)' }} />
+            <Search size={32} strokeWidth={1} style={{ color: 'var(--color-text-secondary)' }} />
             <p className={styles.emptyText}>No matches</p>
             <p className={styles.emptyHint}>Try a different filter or search term</p>
           </div>
@@ -607,17 +638,27 @@ export default function Gallery() {
                       <Star size={11} strokeWidth={1.5} fill="currentColor" />
                     </div>
                   )}
-                  {entry.thumbnail_base64 ? (
+                  {/* A URL, not a `data:` URL — that is what makes
+                      `loading="lazy"` below actually apply; see `thumbUrl`. */}
+                  {entry.thumb ? (
                     <img
-                      src={`data:image/png;base64,${entry.thumbnail_base64}`}
+                      src={thumbUrl(entry.thumb)}
                       alt={entry.filename}
                       className={styles.thumbImg}
                       loading="lazy"
                       draggable={false}
                     />
-                  ) : (
+                  ) : entry.file_type === 'video' ? (
                     <div className={styles.videoPlaceholder}>
                       <Film size={32} strokeWidth={1} />
+                    </div>
+                  ) : (
+                    /* An image with no thumbnail yet: generation runs after the
+                       list is returned, so this is the normal state of a card
+                       on a cold cache, not an error. `thumbnails-ready` swaps
+                       it for the real thing. */
+                    <div className={styles.thumbPending}>
+                      <ImageIcon size={26} strokeWidth={1} />
                     </div>
                   )}
                   {entry.file_type === 'video' ? (
@@ -680,7 +721,7 @@ export default function Gallery() {
                       ) : (
                         <div className={styles.filenameRow}>
                           <span className={styles.cardFilename} title={entry.filename}>
-                            {entry.filename}
+                            {truncateMiddle(entry.filename, FILENAME_CHARS)}
                           </span>
                           <button
                             className={styles.renameBtn}

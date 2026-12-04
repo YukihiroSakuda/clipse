@@ -49,7 +49,7 @@
   width: 100%;
   /* --color-border all but disappears at 1px — use a stronger white tint so
      the grouping actually reads (same reasoning as .sep). */
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(var(--color-white-rgb), 0.22);
   flex-shrink: 0;
 }
 
@@ -129,8 +129,8 @@
    controls below it. White rather than --color-text-muted's cyan-grey tint,
    so a purely structural caption doesn't read as a second accent color. */
 .panelSectionHeading {
-  font-size: 9px;
-  color: rgba(255, 255, 255, 0.4);
+  font-size: var(--fs-3xs);
+  color: rgba(var(--color-white-rgb), 0.4);
   font-family: var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -168,25 +168,15 @@
   flex-shrink: 0;
 }
 
-/* Tool buttons carry an F-key label stacked above the icon. */
+/* Icons only. The rail used to stack each tool's F-key above its icon —
+   thirteen key labels down the side of the editor, carrying as much visual
+   weight as the icons they annotated, so the rail read as a keyboard chart
+   rather than a toolbar. Every tool's `label` already names its key
+   ("Arrow (F1)") and is already the button's `title`, so the shortcut is
+   still one hover away. */
 .toolIconBtn {
-  flex-direction: column;
-  gap: 2px;
   width: 32px;
-  height: 38px;
-}
-
-.toolKey {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: var(--fw-semibold);
-  line-height: 1;
-  letter-spacing: 0.02em;
-  color: var(--color-text-muted);
-}
-
-.active .toolKey {
-  color: var(--color-accent);
+  height: 32px;
 }
 
 /* fillBtn is the per-tool option button (ToolOptionsPanel). Some (arrow
@@ -203,7 +193,7 @@
 }
 
 .fillLabel {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   white-space: nowrap;
   line-height: 1;
 }
@@ -211,7 +201,7 @@
 /* A format button's label is the glyph it produces (1 / A / I). */
 .formatGlyph {
   min-width: 12px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   line-height: 1;
   text-align: center;
@@ -223,7 +213,7 @@
 .optionHint {
   flex-basis: 100%;
   margin: 4px 0 0;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 1.6;
   color: var(--color-text-muted);
   white-space: normal;
@@ -264,13 +254,13 @@
 .active {
   background: var(--color-accent-dim) !important;
   color: var(--color-accent) !important;
-  border-color: rgba(34, 211, 238, 0.35) !important;
+  border-color: rgba(var(--color-accent-rgb), 0.35) !important;
 }
 
 .danger:hover {
-  background: rgba(255, 59, 59, 0.1) !important;
+  background: rgba(var(--color-danger-rgb), 0.1) !important;
   color: var(--color-danger) !important;
-  border-color: rgba(255, 59, 59, 0.3) !important;
+  border-color: rgba(var(--color-danger-rgb), 0.3) !important;
 }
 
 /* ── Popup: "Auto" reset, shown above the family grid when the caller passes
@@ -300,7 +290,8 @@
 .pickedDivider {
   display: flex;
   align-items: center;
-  /* --color-text-faint is near the panel background — icons in it vanish. */
+  /* Deliberately not the dimmest tier: an icon this small disappears against
+     the panel below about 4.5:1, which is what the dimmest tier used to be. */
   color: var(--color-text-muted);
   margin: 0 2px;
   flex-shrink: 0;
@@ -330,7 +321,7 @@
 }
 
 .hexRow:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--color-white-rgb), 0.06);
 }
 
 .hexCode {
@@ -340,7 +331,7 @@
 }
 
 .hexCopied {
-  color: var(--color-accent);
+  color: var(--color-success);
 }
 
 /* ── Active color swatch (opens the palette popup) ── */
@@ -357,8 +348,14 @@
   transition: transform 80ms, box-shadow var(--t-fast);
 }
 
-.colorTrigger:hover {
-  transform: scale(1.1);
+/* Hover growth, guarded. globals.css zeroes transition *duration* under
+   prefers-reduced-motion, which makes a scale() snap to its new size rather
+   than not happen — the opposite of what the query asks for. The border and
+   z-index changes stay outside: they are not motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .colorTrigger:hover {
+    transform: scale(1.1);
+  }
 }
 
 .colorTriggerOpen {
@@ -379,16 +376,21 @@
 }
 
 .familySwatch:hover {
-  transform: scale(1.4);
   z-index: 1;
-  border-color: rgba(255, 255, 255, 0.35);
+  border-color: rgba(var(--color-white-rgb), 0.35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .familySwatch:hover {
+    transform: scale(1.4);
+  }
 }
 
 /* Every other swatch reads as a distinct square against the dark popup on
    its own; a pure white fill blends into the transparent default border, so
    it keeps a faint outline even when not hovered/selected. */
 .whiteSwatch {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(var(--color-white-rgb), 0.2);
 }
 
 .familySelected {
@@ -404,7 +406,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: 7px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(var(--color-black-rgb), 0.5);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -421,8 +423,8 @@
 }
 
 .colorPopupTitle {
-  font-size: 9px;
-  color: rgba(255, 255, 255, 0.4);
+  font-size: var(--fs-3xs);
+  color: rgba(var(--color-white-rgb), 0.4);
   font-family: var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -435,7 +437,7 @@
   width: 16px;
   height: 16px;
   border-radius: var(--radius-sm);
-  color: var(--color-text-faint);
+  color: var(--color-text-secondary);
   flex-shrink: 0;
   transition: background var(--t-fast), color var(--t-fast);
 }
@@ -454,10 +456,10 @@
 }
 
 .shadePickerLabel {
-  font-size: 9px;
+  font-size: var(--fs-3xs);
   /* White rather than --color-text-muted's cyan-grey tint — a structural
      caption, not a second accent color competing with --color-accent. */
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(var(--color-white-rgb), 0.4);
   font-family: var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -477,13 +479,18 @@
 }
 
 .shadeSwatch:hover {
-  transform: scale(1.2);
   z-index: 1;
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: rgba(var(--color-white-rgb), 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shadeSwatch:hover {
+    transform: scale(1.2);
+  }
 }
 
 .shadeActive {
-  border-color: #ffffff !important;
+  border-color: var(--color-text-primary) !important;
   transform: scale(1.1) !important;
 }
 
@@ -516,7 +523,7 @@
   text-align: right;
   flex-shrink: 0;
   background: var(--color-surface);
-  border: 1px solid rgba(34, 211, 238, 0.45);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.45);
   border-radius: 4px;
   outline: none;
   padding: 1px 4px;
@@ -529,7 +536,7 @@
   margin: 0;
 }
 .numInput:hover {
-  border-color: rgba(34, 211, 238, 0.7);
+  border-color: rgba(var(--color-accent-rgb), 0.7);
 }
 .numInput:focus {
   border-color: var(--color-accent);
@@ -537,7 +544,7 @@
 
 /* ── Extras ── */
 .numIcon {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   font-family: var(--font-mono);
   background: var(--color-text-muted);

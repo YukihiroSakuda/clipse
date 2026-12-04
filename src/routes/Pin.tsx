@@ -288,7 +288,7 @@ export default function Pin() {
           <Copy size={12} strokeWidth={1.5} />
         </button>
         <button
-          className={styles.toolBtn}
+          className={`${styles.toolBtn} ${styles.toolBtnClose}`}
           title="Close (Esc)"
           onClick={() => getCurrentWebviewWindow().close()}
         >

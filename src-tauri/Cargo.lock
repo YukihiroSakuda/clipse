@@ -385,14 +385,16 @@ dependencies = [
 
 [[package]]
 name = "clipse"
-version = "0.7.19"
+version = "0.7.20"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "gif",
  "image 0.24.9",
  "parking_lot",
+ "percent-encoding",
  "raw-window-handle",
+ "rayon",
  "serde",
  "serde_json",
  "tauri",

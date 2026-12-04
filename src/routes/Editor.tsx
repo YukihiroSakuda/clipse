@@ -1283,7 +1283,7 @@ export default function Editor() {
               Save
             </button>
             <button
-              className={`${styles.hBtn} ${styles.hBtnLabeled} ${styles.hBtnPrimary}`}
+              className={`${styles.hBtn} ${styles.hBtnLabeled}`}
               onClick={handleCopy}
               disabled={!capturedImage || copying}
               title="Copy image (Ctrl+C)"
@@ -1575,7 +1575,7 @@ export default function Editor() {
               onPanChange={setPan}
             />
           ) : (
-            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-faint)', animation: 'spin 1s linear infinite' }} />
+            <Loader2 size={20} strokeWidth={1.5} style={{ color: 'var(--color-text-secondary)', animation: 'spin 1s linear infinite' }} />
           )}
         </div>
 

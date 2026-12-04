@@ -23,17 +23,17 @@
   letter-spacing: 0.03em;
   background: var(--color-panel);
   border: 1px solid var(--color-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(var(--color-black-rgb), 0.5);
   animation: slideIn 120ms ease;
 }
 
 .ok {
-  border-color: rgba(34, 211, 238, 0.45);
-  color: var(--color-accent);
+  border-color: rgba(var(--color-accent-rgb), 0.45);
+  color: var(--color-success);
 }
 
 .err {
-  border-color: rgba(255, 59, 59, 0.55);
+  border-color: rgba(var(--color-danger-rgb), 0.55);
   color: var(--color-danger);
 }
 
