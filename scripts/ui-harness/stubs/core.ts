@@ -85,6 +85,17 @@ export async function invoke<T>(cmd: string, _args?: unknown): Promise<T> {
     get_annotation_clipboard: null,
     toggle_favorite: true,
     run_ocr: 'Clipse Analytics\nOverview  Captures  Monitors\nCAPTURES TODAY  1,284',
+    // One of each, so a single render shows both the found and the missing
+    // row and the install block that only the missing one brings up.
+    ocr_engine_status: [
+      {
+        id: 'claude',
+        name: 'Claude Code',
+        command: 'claude',
+        path: 'C:\\Users\\sakuda\\.local\\bin\\claude.exe',
+      },
+      { id: 'codex', name: 'Codex', command: 'codex', path: null },
+    ],
   }
   return table[cmd] as T
 }

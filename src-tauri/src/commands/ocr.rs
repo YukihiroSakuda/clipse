@@ -74,6 +74,16 @@ impl Engine {
         }
     }
 
+    /// How the engine is named in the Settings engine list. Distinct from
+    /// `label`, which is the command name an error message quotes.
+    fn display_name(self) -> &'static str {
+        match self {
+            Engine::Windows => "Windows OCR",
+            Engine::Codex => "Codex",
+            Engine::Claude => "Claude Code",
+        }
+    }
+
     /// Whether running this engine sends the capture off the machine.
     fn requires_consent(self) -> bool {
         match self {
@@ -93,8 +103,6 @@ impl Engine {
 /// `.cmd` path fixes it: since Rust 1.77 `Command` runs a `.cmd`/`.bat` target
 /// through `cmd.exe` itself, with correct argument escaping.
 fn resolve(program: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-
     #[cfg(target_os = "windows")]
     let exts: Vec<String> = std::env::var("PATHEXT")
         .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
@@ -105,7 +113,11 @@ fn resolve(program: &str) -> Option<PathBuf> {
     #[cfg(not(target_os = "windows"))]
     let exts: Vec<String> = vec![String::new()];
 
-    for dir in std::env::split_paths(&path) {
+    let on_path = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+        .unwrap_or_default();
+
+    for dir in on_path.into_iter().chain(well_known_dirs()) {
         for ext in &exts {
             let candidate = dir.join(format!("{program}{ext}"));
             if candidate.is_file() {
@@ -114,6 +126,48 @@ fn resolve(program: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// The directories a user-level CLI install lands in, searched after `PATH`.
+///
+/// `PATH` is a hint here, not the authority, for two independent reasons.
+///
+/// Clipse is **resident**: a process keeps the environment it was started
+/// with, so a CLI installed while the tray icon is running stays invisible to
+/// a `PATH` walk until the app is restarted — and being told to restart the
+/// app right after installing something is exactly the friction this avoids.
+///
+/// And neither installer actually promises to put its directory on `PATH`.
+/// Claude Code's setup page tells a user whose shell cannot find `claude` to
+/// go and fix their `PATH` by hand, which means a successful install with no
+/// `PATH` entry is a case its own documentation expects. Looking in the place
+/// the file is known to be costs two `stat` calls and covers it.
+///
+/// The two locations, both per-user and neither needing administrator rights:
+///   - `%USERPROFILE%\.local\bin` — where the native installers put the
+///     binary. Claude Code's documented uninstall step removes
+///     `%USERPROFILE%\.local\bin\claude.exe`, which is the only place its
+///     docs state the path at all.
+///   - `%APPDATA%\npm` — npm's global prefix on Windows, where a
+///     `npm install -g` lands `claude.cmd` / `codex.cmd`.
+fn well_known_dirs() -> Vec<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut dirs = Vec::new();
+        if let Some(home) = std::env::var_os("USERPROFILE") {
+            dirs.push(PathBuf::from(home).join(".local").join("bin"));
+        }
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            dirs.push(PathBuf::from(appdata).join("npm"));
+        }
+        dirs
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        std::env::var_os("HOME")
+            .map(|home| vec![PathBuf::from(home).join(".local").join("bin")])
+            .unwrap_or_default()
+    }
 }
 
 /// Picks the engine to run from the `ocr.engine` setting, resolving a CLI
@@ -147,22 +201,73 @@ fn pick(preference: &str) -> Result<(Engine, Option<PathBuf>), String> {
         }
     }
 
-    // The restart note is the one piece of this the CLIs' own docs can never
-    // carry: Clipse is resident, and a process keeps the environment it was
-    // started with, so installing a CLI while the tray icon is running leaves
-    // it invisible here until the app is restarted.
-    const RESTART: &str =
-        "If you just installed it, restart Clipse — a running app keeps the PATH it started with.";
+    // Points at the one screen that can fix this without the user going to
+    // find a download page. The restart caveat survives `well_known_dirs`
+    // because that only covers the default locations: an install somewhere
+    // custom still reaches us through `PATH`, which a resident process cannot
+    // see change.
+    const WHERE: &str = "Settings → OCR shows the install command for each CLI and has a \
+Recheck button. A CLI installed outside its default location is found only through PATH, \
+which means restarting Clipse.";
 
     Err(match candidates {
         [only] => format!(
-            "The `{}` command was not found on PATH. Install it, or pick a different OCR engine in Settings — Windows OCR needs no installation. {RESTART}",
+            "The `{}` command was not found. Install it, or pick a different OCR engine in Settings — Windows OCR needs no installation. {WHERE}",
             only.label()
         ),
         _ => format!(
-            "No OCR engine found. Either pick Windows OCR in Settings, which needs no installation, or install the Claude Code CLI (`claude`) or the Codex CLI (`codex`) and make sure it is on PATH. {RESTART}"
+            "No OCR engine found. Either pick Windows OCR in Settings, which needs no installation, or install the Claude Code CLI (`claude`) or the Codex CLI (`codex`). {WHERE}"
         ),
     })
+}
+
+/// One CLI engine's availability, as the Settings window shows it.
+///
+/// `path` is both the answer and the evidence: a user who installed a CLI and
+/// is still told it is missing can see which file Clipse actually found, and a
+/// user with two installs can see which one wins.
+#[derive(serde::Serialize)]
+pub struct EngineStatus {
+    /// Matches the `ocr.engine` setting value, so the UI can tie a row to the
+    /// dropdown entry that selects it.
+    pub id: &'static str,
+    pub name: &'static str,
+    /// The command name, which is what the install docs and PATH talk about.
+    pub command: &'static str,
+    /// Absolute path to the executable, or `None` when nothing was found.
+    pub path: Option<String>,
+}
+
+/// Looks for each CLI engine and reports where it was found.
+///
+/// Only the CLIs: the local engine is part of Windows and has nothing to
+/// detect, so a row saying "Windows OCR — found" would be noise.
+///
+/// On a blocking thread because `resolve` stats every `PATH` entry, and a
+/// corporate `PATH` can hold a disconnected network drive whose `is_file`
+/// blocks for seconds. The capture paths run on the async-runtime workers.
+#[command]
+pub async fn ocr_engine_status() -> Result<Vec<EngineStatus>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        [Engine::Claude, Engine::Codex]
+            .into_iter()
+            .map(|engine| {
+                let command = engine.program().unwrap_or_default();
+                EngineStatus {
+                    id: match engine {
+                        Engine::Claude => "claude",
+                        Engine::Codex => "codex",
+                        Engine::Windows => "windows",
+                    },
+                    name: engine.display_name(),
+                    command,
+                    path: resolve(command).map(|p| p.to_string_lossy().into_owned()),
+                }
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Runs OCR on the given base64-encoded PNG image by shelling out to the
