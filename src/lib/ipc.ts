@@ -91,9 +91,26 @@ export interface ScrollSettings {
   settle_ms: number
 }
 
-/** Which CLI `run_ocr` shells out to. `auto` uses whichever is installed,
- *  trying `codex` first. See `commands/ocr.rs`. */
+/** Which engine `run_ocr` uses. Both shell out to a CLI that sends the image
+ *  to its provider; `auto` chains them, trying `codex` first. See
+ *  `commands/ocr.rs`.
+ *
+ *  A `settings.json` can still hold `"windows"`, from the local engine that
+ *  was offered briefly and removed — hence `normalizeEngine`. */
 export type OcrEngine = 'auto' | 'codex' | 'claude'
+
+const OCR_ENGINES: readonly string[] = ['auto', 'codex', 'claude']
+
+/** Maps an unrecognized stored engine to `auto`.
+ *
+ *  `OcrSettings::engine` is a plain `String` on the Rust side, so a value the
+ *  UI no longer offers survives a round trip intact. The backend already
+ *  treats anything unknown as `auto`; without this the `<select>` would have
+ *  no matching option and render **blank**, which reads as a broken control
+ *  rather than as a setting that moved. */
+export function normalizeEngine(engine: string): OcrEngine {
+  return (OCR_ENGINES.includes(engine) ? engine : 'auto') as OcrEngine
+}
 
 export interface OcrSettings {
   engine: OcrEngine
@@ -107,6 +124,18 @@ export interface OcrSettings {
  *  backend refuses before the image is decoded or written anywhere, so this is
  *  a prompt-the-user signal, not a failure — see `commands/ocr.rs`. */
 export const OCR_CONSENT_REQUIRED = 'OCR_CONSENT_REQUIRED'
+
+/** One CLI engine's availability, as reported by `ocr_engine_status`. */
+export type OcrEngineStatus = {
+  /** Matches the `ocr.engine` setting value that selects this engine. */
+  id: string
+  /** Display name, e.g. "Claude Code". */
+  name: string
+  /** Command name, e.g. "claude" — what PATH and the install docs talk about. */
+  command: string
+  /** Absolute path to the executable, or null when nothing was found. */
+  path: string | null
+}
 
 /** Last-used Fixed Capture window selection, remembered across restarts. */
 export interface FixedCaptureSettings {
@@ -392,6 +421,13 @@ export const ipc = {
   // question is asked once per machine, not once per editor window.
   setOcrConsent: (granted: boolean) =>
     invoke<void>('set_ocr_consent', { granted }),
+
+  // Where each CLI engine was found, for the Settings engine list. Re-run on
+  // demand rather than cached: the point of the Recheck button is that the
+  // answer changes while the app is running, which is exactly when a user has
+  // just installed one.
+  ocrEngineStatus: () =>
+    invoke<OcrEngineStatus[]>('ocr_engine_status'),
 
   // Settings
   getSettings: () =>

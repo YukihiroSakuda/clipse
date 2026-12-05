@@ -433,3 +433,106 @@
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.25; }
 }
+
+/* ── OCR CLI engine status ──
+   A list rather than rows, because these are findings reported by the
+   backend, not settings the user edits here. */
+.engineList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-4) var(--sp-3);
+  margin: calc(var(--sp-2) * -1) 0 0;
+  list-style: none;
+}
+
+.engineRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+
+.engineFound {
+  color: var(--color-success);
+  flex-shrink: 0;
+}
+
+.engineMissing {
+  color: var(--color-text-disabled);
+  flex-shrink: 0;
+}
+
+.engineName {
+  color: var(--color-text-primary);
+  flex-shrink: 0;
+}
+
+/* The path is the evidence behind the verdict. Elision is done in JS
+   (`truncateMiddle`), not by `text-overflow`, so the executable's name
+   survives; this only has to stop a stubborn value from wrapping. */
+.enginePath {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* ── Install command ── */
+.cmdRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-4) var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-panel);
+}
+
+/* On a line of its own, not beside the command: sitting inline it read as the
+   command's first two words, and this is text the user copies and runs
+   without being able to check what it does first. */
+.cmdFor {
+  flex: 0 0 100%;
+  font-size: var(--fs-3xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Wrapped, not scrolled: a command the user has to drag sideways to read is
+   one they cannot check before running it, and these are long. Selectable
+   too, so copying by hand stays possible when the clipboard write is refused
+   — the one failure this button cannot report well. */
+.cmd {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.cmdCopy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  transition: color var(--t-fast), background var(--t-fast);
+}
+
+.cmdCopy:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}

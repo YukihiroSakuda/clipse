@@ -1,15 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, FolderOpen, Loader2, Pencil, RotateCcw, X } from 'lucide-react'
+import { Check, Copy, FolderOpen, Loader2, Pencil, RotateCcw, X } from 'lucide-react'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import { ipc } from '../lib/ipc'
-import type { AppSettings, OcrEngine, OutputFormat, ShortcutSettings } from '../lib/ipc'
+import { ipc, normalizeEngine } from '../lib/ipc'
+import type { AppSettings, OcrEngine, OcrEngineStatus, OutputFormat, ShortcutSettings } from '../lib/ipc'
 import { getVersion } from '@tauri-apps/api/app'
 import { checkForUpdate, installUpdate, restartIntoUpdate } from '../lib/updater'
 import type { UpdateState } from '../lib/updater'
 import { accelFromEvent, accelParts } from '../lib/shortcuts'
 import { t } from '../lib/i18n'
+import { truncateMiddle } from '../lib/truncate'
 import type { Lang } from '../lib/i18n'
 import styles from './Settings.module.css'
+
+/**
+ * The one command that installs each CLI, to paste into PowerShell.
+ *
+ * Quoted verbatim from each project's own installation instructions rather
+ * than shortened: this is a command a user runs with no way to check it first,
+ * so an invented or half-remembered one is worse than showing nothing.
+ * Claude Code: code.claude.com/docs/en/setup. Codex: the openai/codex README.
+ * Neither needs administrator rights, and neither native installer needs
+ * Node.js — which is most of why offering them here is worth the space.
+ */
+const INSTALL_COMMAND: Record<string, string> = {
+  claude: 'irm https://claude.ai/install.ps1 | iex',
+  codex: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
+}
+
+/**
+ * How much of a resolved CLI path the engine list shows before eliding its
+ * middle. Sized to the Settings window's width at `--fs-2xs` in the mono face;
+ * the untruncated path is always in the row's tooltip.
+ */
+const PATH_MAX_CHARS = 44
 
 /** Must match `DEFAULT_*_SHORTCUT` in settings.rs. */
 const DEFAULT_SHORTCUTS: ShortcutSettings = {
@@ -23,7 +46,13 @@ export default function Settings() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'ok' | 'err'>('idle')
 
   useEffect(() => {
-    ipc.getSettings().then(setSettings).catch(console.error)
+    ipc
+      .getSettings()
+      // An install that selected the short-lived local engine still has
+      // `"windows"` on disk; the dropdown no longer offers it, and an unmatched
+      // value renders the control blank.
+      .then((s) => setSettings({ ...s, ocr: { ...s.ocr, engine: normalizeEngine(s.ocr.engine) } }))
+      .catch(console.error)
   }, [])
 
   const patch = useCallback((p: Partial<AppSettings>) => {
@@ -39,6 +68,38 @@ const handleBrowse = useCallback(async () => {
 
   const handleOpenLog = useCallback(() => {
     ipc.openLogFolder().catch(console.error)
+  }, [])
+
+  // Detection is re-run on demand, not cached with the settings: the whole
+  // point of the Recheck button is that this answer changes while Clipse is
+  // running, which is exactly the moment a user has just installed a CLI.
+  const [engines, setEngines] = useState<OcrEngineStatus[]>([])
+  const [checking, setChecking] = useState(false)
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current) }, [])
+
+  const recheckEngines = useCallback(async () => {
+    setChecking(true)
+    try {
+      setEngines(await ipc.ocrEngineStatus())
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setChecking(false)
+    }
+  }, [])
+
+  useEffect(() => { void recheckEngines() }, [recheckEngines])
+
+  const copyCommand = useCallback((id: string) => {
+    const cmd = INSTALL_COMMAND[id]
+    if (!cmd) return
+    navigator.clipboard.writeText(cmd).then(() => {
+      setCopiedCmd(id)
+      if (copiedTimer.current) clearTimeout(copiedTimer.current)
+      copiedTimer.current = setTimeout(() => setCopiedCmd(null), 1400)
+    }).catch(console.error)
   }, [])
 
   const handleSave = useCallback(async () => {
@@ -265,6 +326,67 @@ const handleBrowse = useCallback(async () => {
             </select>
           </div>
           <p className={styles.hint}>{t('ocrEngineHint', lang)}</p>
+
+          <div className={styles.row}>
+            <label className={styles.label}>{t('lblOcrCli', lang)}</label>
+            <button
+              className={styles.btn}
+              onClick={recheckEngines}
+              disabled={checking}
+              title="Look for the CLI engines again"
+            >
+              {checking
+                ? <Loader2 size={13} strokeWidth={1.5} style={{ animation: 'spin 1s linear infinite' }} />
+                : <RotateCcw size={13} strokeWidth={1.5} />}
+              <span>Recheck</span>
+            </button>
+          </div>
+
+          {/* The path is shown, not just found/not-found: a user who
+              installed a CLI and is still told it is missing can see what
+              Clipse actually looked at, and one with two installs can see
+              which of them wins. */}
+          <ul className={styles.engineList}>
+            {engines.map((e) => (
+              <li key={e.id} className={styles.engineRow}>
+                {e.path
+                  ? <Check size={13} strokeWidth={2} className={styles.engineFound} />
+                  : <X size={13} strokeWidth={2} className={styles.engineMissing} />}
+                <span className={styles.engineName}>{e.name}</span>
+                {/* Middle-elided, like the gallery's filenames and for the
+                    same reason: a path's two informative ends are the drive
+                    and the executable, and `text-overflow: ellipsis` throws
+                    the second one away. Full value in the tooltip. */}
+                <span className={styles.enginePath} title={e.path ?? undefined}>
+                  {e.path ? truncateMiddle(e.path, PATH_MAX_CHARS) : 'Not found'}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {engines.some((e) => !e.path) && (
+            <>
+              <p className={styles.hint}>{t('ocrCliMissing', lang)}</p>
+              {engines.filter((e) => !e.path).map((e) => (
+                <div key={e.id} className={styles.cmdRow}>
+                  {/* Named, because when both are missing this block shows
+                      two commands and nothing else would say which is
+                      which. */}
+                  <span className={styles.cmdFor}>{e.name}</span>
+                  <code className={styles.cmd}>{INSTALL_COMMAND[e.id]}</code>
+                  <button
+                    className={styles.cmdCopy}
+                    onClick={() => copyCommand(e.id)}
+                    title={`Copy the ${e.name} install command`}
+                  >
+                    {copiedCmd === e.id
+                      ? <Check size={12} strokeWidth={2} />
+                      : <Copy size={12} strokeWidth={1.5} />}
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
 
           {/* The withdrawal half of the consent granted in the editor's dialog.
               Consent that can only be given and never taken back isn't consent,

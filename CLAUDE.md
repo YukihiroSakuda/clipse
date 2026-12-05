@@ -5,6 +5,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
+# Install/refresh dependencies — do this after every pull.
+# `npm run build` is tauri's beforeBuildCommand and runs `tsc` over all of
+# `src`, test files included, so stale node_modules fails the *production*
+# build with type errors in `design.audit.test.ts` and `design/audit.ts` —
+# the only two files using Node APIs, and the ones that need @types/node.
+# Nothing about that error names the real cause.
+npm install
+
 # Frontend dev server only
 npm run dev
 
@@ -183,10 +191,14 @@ src-tauri/src/
     clipboard.rs   — clipboard write via tauri-plugin-clipboard-manager
     storage.rs     — saves/lists PNG files in app data dir; gallery thumbnail
                      cache (generated on rayon, served over `thumb://`)
-    ocr.rs         — OCR extraction
+    ocr.rs         — OCR orchestration: engine selection, consent gate, CLI shell-out
 ```
 
 **OCR shells out to an agentic coding CLI — either one.** No OCR engine is bundled; `run_ocr` writes the image to `%TEMP%\clipse-ocr` and runs whichever CLI `AppSettings.ocr.engine` selects (`"auto"` — Codex first, then Claude Code — `"codex"`, or `"claude"`). The two are invoked differently: `codex exec --image <path> <prompt>` takes the image as a flag, while **Claude Code has no image flag**, so the path goes in the prompt text and the file is read with the `Read` tool — which means `--allowedTools Read` (a permission prompt `-p` could never collect would otherwise fail the run) and a working directory set to the image's own folder, so no `--add-dir` grant is needed. That folder is a dedicated subdirectory rather than the temp root, since pointing an agentic CLI at all of `%TEMP%` makes it scan a pile of unrelated files for project context.
+
+**`PATH` is a hint here, not the authority, and the Settings window says so out loud.** A CLI that is installed but invisible is the failure mode this feature actually has, and it has two independent causes. Clipse is resident, so a process keeps the environment it started with and a CLI installed while the tray icon is running cannot be seen by a `PATH` walk at all; and neither installer promises to put its directory on `PATH` in the first place — Claude Code's own setup page tells a user whose shell cannot find `claude` to go and fix their `PATH` by hand, which makes "installed, not on `PATH`" a case its documentation expects. So `resolve()` searches `PATH` and then `well_known_dirs()`: `%USERPROFILE%\.local\bin` (where both native installers land, evidenced by Claude Code's documented uninstall step) and `%APPDATA%\npm` (npm's global prefix). Two `stat` calls, and the restart stops being needed.
+
+That only fixes detection, though, and the other half of the barrier was that nothing in the UI said a CLI was needed until an OCR run had already failed. Settings → OCR now lists each CLI engine with the path it was found at — the path, not just a tick, so a user who installed one and is still told it is missing can see what Clipse actually looked at, and one with two installs can see which wins — plus a **Recheck** button (`ocr_engine_status`, re-run on demand rather than cached, since the whole point is that this answer changes while the app runs) and, for a missing engine, its install command with a copy button. The commands are quoted verbatim from each project's own instructions and live in `INSTALL_COMMAND` in `Settings.tsx`: this is text a user runs without being able to check it first, so a half-remembered command would be worse than none. For the same reason the command **wraps rather than scrolls** and the engine name sits on a line of its own above it — inline, it read as the command's first two words. What Clipse deliberately does *not* do is run the installer itself: a GUI app downloading and executing a remote script on the user's behalf is a different thing from showing them what to run, and the environments where it would silently succeed are the ones where it should not.
 
 Two Windows details are load-bearing. `std::process::Command` resolves a bare program name by appending `.exe` only — it **never consults `PATHEXT`** — and both CLIs are commonly npm-installed, which ships `claude.cmd`/`codex.cmd` and no `.exe` at all; so `resolve()` walks `PATH` × `PATHEXT` itself and hands `Command` the full `.cmd` path, which Rust ≥1.77 runs through `cmd.exe` with correct argument escaping. And that `cmd.exe` needs `CREATE_NO_WINDOW`, or a console window sits on screen for the whole run — which is tens of seconds, not milliseconds. For the same reason the child is spawned on `spawn_blocking`: blocking an async-runtime worker for that long stalls unrelated work, since the capture paths run on those threads.
 

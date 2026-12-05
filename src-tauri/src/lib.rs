@@ -233,6 +233,7 @@ pub fn run() {
             // OCR
             commands::ocr::run_ocr,
             commands::ocr::set_ocr_consent,
+            commands::ocr::ocr_engine_status,
             // Recording
             commands::record::list_recording_monitors,
             commands::record::open_recorder,
