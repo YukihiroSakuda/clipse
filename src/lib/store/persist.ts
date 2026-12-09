@@ -69,7 +69,7 @@ const PERSISTED = {
   textBgAuto: { read: bool },
   textAlign: { read: oneOf('left', 'center', 'right') },
   textFont: { read: (v) => (typeof v === 'string' && v.length > 0 && v.length <= 80 ? v : undefined) },
-  textPad: { read: num(0, 2) },
+  textPad: { read: num(0, 0.5) },
   tailAnchor: { read: tailAnchor },
   blurStrength: { read: blurStrength },
   eraseTolerance: { read: num(0, 100) },

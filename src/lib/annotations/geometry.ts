@@ -447,7 +447,7 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
 export function getBubbleTailAnchors(ann: TextAnn): { anchor: BubbleTailAnchor; x: number; y: number }[] {
   const body = getBubbleBodyBox(ann)
   if (!body) return []
-  const radius = bubbleCornerRadius(ann.fontSize, body.w, body.h)
+  const radius = bubbleCornerRadius(ann.fontSize, body.w, body.h, ann.pad)
   const rot = ann.rotation ?? 0
   const pivot = rot ? annotationPivot(ann) : null
   return BUBBLE_TAIL_ANCHORS.map((anchor) => {

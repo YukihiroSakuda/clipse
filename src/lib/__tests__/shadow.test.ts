@@ -140,3 +140,15 @@ describe('inkOverhang (outline buffer padding)', () => {
     expect(inkOverhang(arrow({ id: 'a', sw: 40 }))).toBe(0)
   })
 })
+
+describe('inkOverhang for boxed text', () => {
+  it('holds the border half that lies outside a white/stroke caption', () => {
+    expect(inkOverhang(text({ id: 't', shape: 'box', bgFill: 'stroke', sw: 12, fontSize: 40 }))).toBe(6)
+    expect(inkOverhang(text({ id: 't', shape: 'bubble', bgFill: 'white', sw: 12, fontSize: 40 }))).toBe(6)
+  })
+
+  it('is zero for plain text and a solid box', () => {
+    expect(inkOverhang(text({ id: 't', shape: 'none', sw: 12 }))).toBe(0)
+    expect(inkOverhang(text({ id: 't', shape: 'box', bgFill: 'solid', sw: 12, fontSize: 40 }))).toBe(0)
+  })
+})

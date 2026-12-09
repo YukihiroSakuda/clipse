@@ -268,7 +268,7 @@ export const createToolDefaults: StateCreator<AppState, [], [], ToolDefaultsSlic
   setTextFont: (f) => set({ textFont: f }),
 
   textPad: persisted.textPad ?? 0.35,
-  setTextPad: (p) => set({ textPad: Math.max(0, Math.min(2, p)) }),
+  setTextPad: (p) => set({ textPad: Math.max(0.15, Math.min(0.5, p)) }),
 
   textAlign: persisted.textAlign ?? 'left',
   setTextAlign: (a) => set({ textAlign: a }),

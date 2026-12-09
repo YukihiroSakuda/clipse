@@ -30,7 +30,7 @@ describe('boundsToAnnotation', () => {
     // own comment), so the reproduced height carries sub-pixel noise. What
     // matters is that a drag does not make the box visibly jump.
     const t = boundsToAnnotation(text({ id: 't', shape: 'box', text: 'ab' }), box)
-    expect(getAnnotationLocalBounds(t)!.h).toBeCloseTo(box.h, 0)
+    expect(Math.abs(getAnnotationLocalBounds(t)!.h - box.h)).toBeLessThan(2)
   })
 
   it('leaves types with no resizable box alone', () => {

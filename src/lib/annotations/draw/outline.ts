@@ -12,7 +12,8 @@
 
 import { getAnnotationBounds, getAnnotationLocalBounds } from '../geometry'
 import { resolveOutline } from '../style'
-import type { Annotation } from '../types'
+import { textPaddingY } from '../text'
+import type { Annotation, TextAnn } from '../types'
 import type { DrawEnv } from './env'
 
 /** Longest side, in device px, the offscreen buffers may reach. Past it the
@@ -57,6 +58,19 @@ function stampRing(src: HTMLCanvasElement, dst: CanvasRenderingContext2D, radius
 }
 
 /**
+ * A boxed caption's ink past its box: the border of a `white`/`stroke` fill is
+ * centered on the body's edge, so half of it lies outside; and with a padding
+ * below the line's own leading the box sits *inside* the line box, so tall
+ * glyphs and descenders reach past its top and bottom.
+ */
+function textInkOverhang(ann: TextAnn): number {
+  if (!ann.shape || ann.shape === 'none') return 0
+  const border = ann.bgFill === 'white' || ann.bgFill === 'stroke' ? ann.sw / 2 : 0
+  const glyphs = Math.max(0, -textPaddingY(ann.fontSize, ann.pad))
+  return Math.max(border, glyphs)
+}
+
+/**
  * How far `ann`'s ink reaches past `getAnnotationBounds`. That box is the
  * geometry, and for a rect or ellipse the stroke is centered on it — half
  * of it lies outside. The silhouette buffer has to hold that half too: sized
@@ -67,6 +81,7 @@ function stampRing(src: HTMLCanvasElement, dst: CanvasRenderingContext2D, radius
  * each axis of its axis-aligned box.
  */
 export function inkOverhang(ann: Annotation): number {
+  if (ann.type === 'text') return textInkOverhang(ann)
   if (ann.type !== 'rect' && ann.type !== 'ellipse') return 0
   const half = ann.sw / 2
   return ann.rotation ? half * Math.SQRT2 : half
