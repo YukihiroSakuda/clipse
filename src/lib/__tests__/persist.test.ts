@@ -114,7 +114,7 @@ describe('installPersistence', () => {
     strokeWidth: 4, fontSize: 20, fillMode: 'stroke', lineDash: 'solid', rectRadius: 0,
     numberShape: 'circle', spotlightShape: 'circle', numberRadius: 15, arrowHead: 'triangle',
     doubleEndedArrow: false, arrowStyle: 'straight', textShape: 'none', textBgFill: 'solid',
-    textBgAuto: false, textAlign: 'left', tailAnchor: 's3', blurStrength: 17,
+    textBgAuto: false, textAlign: 'left', textFont: 'Inter', textPad: 0.35, tailAnchor: 's3', blurStrength: 17,
     eraseTolerance: 30, eraseEffect: 'erase', eraseFillColor: PALETTE.red, spotlightDim: 0.55,
     magnifierZoom: 2.5, magnifierShape: 'square', imageBorder: false, shadowStyle: 'drop',
     shadowAngle: 45, shadowSize: 10, shadowBlur: 0, shadowOpacity: 45, shadowColor: null,

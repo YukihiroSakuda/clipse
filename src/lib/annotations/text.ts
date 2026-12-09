@@ -112,8 +112,34 @@ function getMeasureCtx(): CanvasRenderingContext2D | null {
 }
 
 /** Padding (image px) between the text and the box/bubble background edge. */
-export function textPadding(fontSize: number): number {
-  return Math.round(fontSize * 0.35)
+export function textPadding(fontSize: number, pad: number = DEFAULT_TEXT_PAD): number {
+  return Math.round(fontSize * pad)
+}
+
+/** Default box/bubble padding, as a fraction of the font size. */
+export const DEFAULT_TEXT_PAD = 0.35
+
+/** The font every annotation text falls back to. */
+export const DEFAULT_FONT_FAMILY = 'Inter'
+
+/** Fonts offered in the editor. They are looked up on the user's machine by
+ *  name, so one that isn't installed simply falls through to the default. */
+export const TEXT_FONTS: readonly string[] = [
+  'Inter', 'Meiryo UI', 'Meiryo', 'Yu Gothic UI', 'Yu Gothic', 'BIZ UDPGothic',
+  'MS Gothic', 'MS PGothic', 'MS Mincho', 'Segoe UI', 'Arial', 'Verdana',
+  'Consolas', 'Courier New', 'Georgia', 'Times New Roman', 'Comic Sans MS',
+]
+
+/** The CSS `font-family` list for a text — its own family, then the defaults. */
+export function textFontFamilyCss(family?: string): string {
+  const fallback = '"Inter", system-ui, sans-serif'
+  if (!family || family === DEFAULT_FONT_FAMILY) return fallback
+  return `"${family.replace(/["\\]/g, '')}", ${fallback}`
+}
+
+/** The canvas `font` shorthand every text measure/draw goes through. */
+export function textFontCss(fontSize: number, family?: string): string {
+  return `bold ${fontSize}px ${textFontFamilyCss(family)}`
 }
 
 /** Length (image px) of the speech-bubble tail, in the direction it points. */
@@ -188,6 +214,7 @@ export function fontSizeAndOriginForBounds(
   shape: TextShape | undefined,
   lineCount: number,
   b: { x: number; y: number; h: number },
+  padEm: number = DEFAULT_TEXT_PAD,
 ): { fontSize: number; x: number; y: number } {
   if (!shape || shape === 'none') {
     const fontSize = Math.max(8, Math.round(b.h / (1.25 * lineCount)))
@@ -196,8 +223,8 @@ export function fontSizeAndOriginForBounds(
   // Continuous approximation of textPadding/bubbleTailHeight (their Math.round
   // is sub-pixel noise at this scale) — h = fontSize * (1.25*lines + 2*0.35 + tailRatio).
   const tailRatio = shape === 'bubble' ? 0.45 : 0
-  const fontSize = Math.max(8, Math.round(b.h / (1.25 * lineCount + 0.7 + tailRatio)))
-  const pad = textPadding(fontSize)
+  const fontSize = Math.max(8, Math.round(b.h / (1.25 * lineCount + 2 * padEm + tailRatio)))
+  const pad = textPadding(fontSize, padEm)
   return { fontSize, x: b.x + pad, y: b.y + pad }
 }
 
@@ -216,11 +243,11 @@ export function getBubbleBodyBox(ann: TextAnn): { x: number; y: number; w: numbe
   const ctx = getMeasureCtx()
   const textW = ctx
     ? (() => {
-        ctx.font = `bold ${ann.fontSize}px "Inter", system-ui, sans-serif`
+        ctx.font = textFontCss(ann.fontSize, ann.fontFamily)
         return Math.max(...lines.map((l) => ctx.measureText(l).width))
       })()
     : Math.max(...lines.map((l) => l.length)) * ann.fontSize * 0.6
-  const pad = textPadding(ann.fontSize)
+  const pad = textPadding(ann.fontSize, ann.pad)
   return { x: ann.x - pad, y: ann.y - pad, w: textW + pad * 2, h: textH + pad * 2 }
 }
 
@@ -237,13 +264,13 @@ export function measureTextBounds(ann: TextAnn): { x: number; y: number; w: numb
   const ctx = getMeasureCtx()
   const textW = ctx
     ? (() => {
-        ctx.font = `bold ${ann.fontSize}px "Inter", system-ui, sans-serif`
+        ctx.font = textFontCss(ann.fontSize, ann.fontFamily)
         return Math.max(...lines.map((l) => ctx.measureText(l).width))
       })()
     : Math.max(...lines.map((l) => l.length)) * ann.fontSize * 0.6
 
   if (ann.shape === 'box') {
-    const pad = textPadding(ann.fontSize)
+    const pad = textPadding(ann.fontSize, ann.pad)
     return { x: ann.x - pad, y: ann.y - pad, w: textW + pad * 2, h: textH + pad * 2 }
   }
   return { x: ann.x, y: ann.y, w: textW, h: textH }

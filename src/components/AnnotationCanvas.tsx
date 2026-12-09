@@ -67,6 +67,8 @@ interface Props {
   textBgAuto: boolean
   tailAnchor: BubbleTailAnchor
   textAlign: 'left' | 'center' | 'right'
+  textFont: string
+  textPad: number
   blurStrength: number
   eraseTolerance: number
   eraseEffect: 'erase' | 'fill' | 'blur' | 'pixelate'
@@ -133,7 +135,7 @@ const AnnotationCanvas = forwardRef<AnnotationCanvasHandle, Props>(
   function AnnotationCanvas(
     {
       imageDataUrl, imageWidth, imageHeight,
-      annotations, activeTool, activeColor, activeOpacity, strokeWidth, fontSize, fillMode, lineDash, rectRadius, numberShape, numberRadius, arrowHead, doubleEndedArrow, arrowStyle, textShape, bgFill, textBgAuto, tailAnchor, textAlign,
+      annotations, activeTool, activeColor, activeOpacity, strokeWidth, fontSize, fillMode, lineDash, rectRadius, numberShape, numberRadius, arrowHead, doubleEndedArrow, arrowStyle, textShape, bgFill, textBgAuto, tailAnchor, textAlign, textFont, textPad,
       blurStrength, eraseTolerance, eraseEffect, eraseFillColor, spotlightDim, spotlightShape, magnifierZoom, magnifierShape, shadowStyle, shadowAngle, shadowSize, shadowBlur, shadowOpacity, shadowColor,
       selectedIds,
       zoom, panX, panY,
@@ -203,7 +205,7 @@ const AnnotationCanvas = forwardRef<AnnotationCanvasHandle, Props>(
     const textEditor = useTextEditor({
       annotations, viewScale: baseTxRef.current.scale * zoom,
       activeColor, strokeWidth, activeOpacity, fontSize,
-      textShape, bgFill, textBgAuto, tailAnchor, textAlign,
+      textShape, bgFill, textBgAuto, tailAnchor, textAlign, textFont, textPad,
       shadowStyle, shadowAngle, shadowSize, shadowBlur, shadowOpacity, shadowColor,
       onAnnotationAdded, onUpdateText,
     })

@@ -73,6 +73,8 @@ const SHADOW_TYPES = [...SHADOW_CAPABLE] as readonly Annotation['type'][]
 export const TOOL_OPTIONS = {
   fontSize: option('setFontSize', ['text'], (v: number) => ({ fontSize: v }), { live: true }),
   textShape: option('setTextShape', ['text'], (v: TextShape) => ({ shape: v })),
+  textFont: option('setTextFont', ['text'], (v: string) => ({ fontFamily: v })),
+  textPad: option('setTextPad', ['text'], (v: number) => ({ pad: v }), { live: true }),
   textAlign: option('setTextAlign', ['text'], (v: 'left' | 'center' | 'right') => ({ align: v })),
 
   numberShape: option('setNumberShape', ['number'], (v: 'circle' | 'square') => ({ shape: v })),

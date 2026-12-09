@@ -22,6 +22,7 @@ export { floodFillColorMask, traceMaskContour } from './mask'
 export type { ContourLoop } from './mask'
 export {
   BUBBLE_TAIL_ANCHORS, bubbleCornerRadius, bubbleTailPoints, textPadding, bubbleTailHeight,
+  DEFAULT_TEXT_PAD, DEFAULT_FONT_FAMILY, TEXT_FONTS, textFontFamilyCss, textFontCss,
   resolveTextColors, fontSizeAndOriginForBounds, getBubbleBodyBox,
 } from './text'
 export {

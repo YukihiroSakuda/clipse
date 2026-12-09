@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { bubbleTailHeight, makeId, textPadding } from '../../lib/annotations'
+import { bubbleTailHeight, makeId, textFontFamilyCss, textPadding } from '../../lib/annotations'
 import type { Annotation, BubbleTailAnchor, TextAnn, TextBgFill, TextShape } from '../../lib/annotations'
 import { bubblePivotOrigin } from './geometry'
 import styles from '../AnnotationCanvas.module.css'
@@ -19,6 +19,8 @@ export interface TextDefaults {
   textBgAuto: boolean
   tailAnchor: BubbleTailAnchor
   textAlign: 'left' | 'center' | 'right'
+  textFont: string
+  textPad: number
   shadowStyle: 'none' | 'drop' | 'glow' | 'outline'
   shadowAngle: number
   shadowSize: number
@@ -176,6 +178,8 @@ export function useTextEditor(opts: TextEditorOptions) {
       shadowColor: opts.shadowColor ?? undefined,
       tailAnchor: opts.tailAnchor,
       align: opts.textAlign,
+      fontFamily: opts.textFont,
+      pad: opts.textPad,
     })
   }
 
@@ -194,6 +198,8 @@ export function useTextEditor(opts: TextEditorOptions) {
     sw: editingAnn?.sw ?? opts.strokeWidth,
     shape: editingAnn?.shape ?? opts.textShape,
     align: editingAnn?.align ?? opts.textAlign,
+    fontFamily: editingAnn?.fontFamily ?? opts.textFont,
+    pad: editingAnn?.pad ?? opts.textPad,
     tailAnchor: editingAnn?.tailAnchor ?? opts.tailAnchor,
     // A brand-new text is always placed unrotated; only re-editing an existing
     // one can be rotated (there's no rotation tool default).
@@ -229,6 +235,8 @@ export function useTextEditor(opts: TextEditorOptions) {
     shadowColor: resolved.shadowColor,
     tailAnchor: resolved.tailAnchor,
     align: resolved.align,
+    fontFamily: resolved.fontFamily,
+    pad: resolved.pad,
     rotation: resolved.rotation,
   } : null
 
@@ -245,17 +253,18 @@ export function useTextEditor(opts: TextEditorOptions) {
 export type TextEditorState = ReturnType<typeof useTextEditor>
 
 function buildStyles(
-  r: { font: number; shape: TextShape; align: 'left' | 'center' | 'right'; tailAnchor: BubbleTailAnchor; rotation: number },
+  r: { font: number; fontFamily: string; pad: number; shape: TextShape; align: 'left' | 'center' | 'right'; tailAnchor: BubbleTailAnchor; rotation: number },
   viewScale: number,
   editWidth: number | null,
   editHeight: number | null,
 ) {
   const fsCss = Math.max(8, r.font * viewScale)
   const boxed = r.shape !== 'none'
-  const padCss = boxed ? textPadding(r.font) * viewScale : 0
+  const padCss = boxed ? textPadding(r.font, r.pad) * viewScale : 0
 
   const font: React.CSSProperties = {
     fontSize: fsCss,
+    fontFamily: textFontFamilyCss(r.fontFamily),
     lineHeight: 1.25,
     padding: boxed ? padCss : undefined,
     // Harmless on the hidden measurer too: it holds one line in a

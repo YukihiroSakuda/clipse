@@ -26,7 +26,7 @@ export function boundsToAnnotation(a: Annotation, b: { x: number; y: number; w: 
       return { ...a, cx: b.x + b.w / 2, cy: b.y + b.h / 2, r: Math.min(b.w, b.h) / 2 }
     case 'text': {
       const lineCount = a.text.split('\n').length
-      const { fontSize, x, y } = fontSizeAndOriginForBounds(a.shape, lineCount, b)
+      const { fontSize, x, y } = fontSizeAndOriginForBounds(a.shape, lineCount, b, a.pad)
       return { ...a, x, y, fontSize }
     }
     case 'pen': {
