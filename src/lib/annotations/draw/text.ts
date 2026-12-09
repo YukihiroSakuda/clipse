@@ -5,7 +5,7 @@
 
 import { annotationPivot } from '../geometry'
 import { applyShadowOrGlow, getShadowStyle } from '../style'
-import { bubbleCornerRadius, bubbleTailHeight, bubbleTailPoints, resolveTextColors, textPadding } from '../text'
+import { bubbleCornerRadius, bubbleTailHeight, bubbleTailPoints, resolveTextColors, textFontCss, textPadding } from '../text'
 import type { TextAnn } from '../types'
 import { paintShadowOutsideOnly } from './shared'
 import type { DrawEnv } from './env'
@@ -24,7 +24,7 @@ export function drawText(ctx: CanvasRenderingContext2D, ann: TextAnn, env: DrawE
     ctx.rotate((textRot * Math.PI) / 180)
     ctx.translate(-pivot.x, -pivot.y)
   }
-  ctx.font = `bold ${fontSize}px "Inter", system-ui, sans-serif`
+  ctx.font = textFontCss(fontSize, ann.fontFamily)
   ctx.textBaseline = 'top'
   const lineH = fontSize * 1.25
   const lines = text.split('\n')
@@ -61,7 +61,7 @@ export function drawText(ctx: CanvasRenderingContext2D, ann: TextAnn, env: DrawE
   if (shape && shape !== 'none') {
     const { bg, text: textColor } = resolveTextColors(ann)
     const bgFill = ann.bgFill ?? 'solid'
-    const pad = textPadding(fontSize)
+    const pad = textPadding(fontSize, ann.pad)
     const textH = lineH * lines.length
     const bx = x - pad
     const by = y - pad

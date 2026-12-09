@@ -220,6 +220,13 @@ export interface TextAnn extends AnnotationBase {
    *  on the other the moment you flip back. Ignored for `shape: 'none'`.
    *  Absent (pre-existing annotations) = false. */
   bgAuto?: boolean
+  /** Font family (a CSS family name such as `Meiryo UI`), drawn ahead of the
+   *  built-in fallbacks. Absent = the app's default (Inter). */
+  fontFamily?: string
+  /** Space between the text and the box/bubble edge, as a fraction of
+   *  `fontSize` (so it scales with a resize). Absent = `DEFAULT_TEXT_PAD`.
+   *  Only meaningful for `shape !== 'none'`. */
+  pad?: number
   /** How the box/bubble background paints — see `TextBgFill`. Ignored for
    *  `shape: 'none'`, which has no background to begin with. Absent
    *  (pre-existing annotations) = `'solid'`. */

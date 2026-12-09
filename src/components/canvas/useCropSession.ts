@@ -165,13 +165,23 @@ export function useCropSession(opts: CropSessionOptions) {
   useEffect(() => {
     if (!active) return
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl/Cmd+A selects the whole box (the base image, or the picture
+      // being cropped) — works with or without a pending rectangle.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+        const t = e.target as HTMLElement | null
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+        e.preventDefault()
+        dragRef.current = null
+        setRect({ x: 0, y: 0, w: imageWidth, h: imageHeight })
+        return
+      }
       if (!rectRef.current) return
       if (e.key === 'Enter') { e.preventDefault(); apply() }
       if (e.key === 'Escape') { e.preventDefault(); cancel() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [active, apply, cancel])
+  }, [active, apply, cancel, imageWidth, imageHeight])
 
   const onMouseDown = useCallback((canvasX: number, canvasY: number, cssX: number, cssY: number) => {
     const { x: imgX, y: imgY } = toBox(canvasX, canvasY)

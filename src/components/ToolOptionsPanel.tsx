@@ -29,6 +29,7 @@ import {
 import type { AnnotationTool, FillMode } from '../lib/store'
 import { useStore } from '../lib/store'
 import { renumberMarkers } from '../lib/store/numbering'
+import { TEXT_FONTS, textFontFamilyCss } from '../lib/annotations'
 import type { ArrowHead, NumberFormat, TextBgFill, TextShape } from '../lib/annotations'
 import { t } from '../lib/i18n'
 import { useLang } from '../lib/useLang'
@@ -467,7 +468,7 @@ export default function ToolOptionsPanel({
   const {
     activeTool, activeColor, recentColors, opacity, strokeWidth, fontSize, fillMode, lineDash,
     rectRadius, numberShape, numberFormat, numberRadius, arrowHead, doubleEndedArrow, arrowStyle, textShape, bgFill,
-    textBoxBg, textBoxBgAuto, textBoxFontColor, textAlign,
+    textBoxBg, textBoxBgAuto, textBoxFontColor, textAlign, textFont, textPad,
     blurStrength, eraseTolerance, eraseCompound, eraseEffect, eraseFillColor,
     spotlightDim, spotlightShape, magnifierShape, imageBorder,
     shadowStyle, shadowAngle, shadowSize, shadowBlur, shadowOpacity, shadowColor,
@@ -1299,6 +1300,48 @@ export default function ToolOptionsPanel({
         </div>
       ),
     })
+    optionBlocks.push({
+      key: 'textfont',
+      heading: 'Font',
+      node: (
+        <div className={styles.group}>
+          <select
+            className={styles.fontSelect}
+            value={textFont}
+            onChange={(e) => opt.textFont(e.target.value)}
+            title="Font family"
+            style={{ fontFamily: textFontFamilyCss(textFont) }}
+          >
+            {/* A saved font outside the list (older/other machine) stays selectable. */}
+            {(TEXT_FONTS.includes(textFont) ? TEXT_FONTS : [textFont, ...TEXT_FONTS]).map((f) => (
+              <option key={f} value={f} style={{ fontFamily: textFontFamilyCss(f) }}>{f}</option>
+            ))}
+          </select>
+        </div>
+      ),
+    })
+    if (textShape !== 'none') {
+      optionBlocks.push({
+        key: 'textpad',
+        heading: 'Padding',
+        node: (
+          <div className={styles.group}>
+            <label className={styles.fontSizeLabel} title="Space between text and box edge (% of font size)">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round(textPad * 100)}
+                onChange={(e) => opt.textPad(Number(e.target.value) / 100)}
+                className={styles.fontSizeRange}
+              />
+              <NumField value={Math.round(textPad * 100)} min={0} max={100} onCommit={(v) => opt.textPad(v / 100)} suffix="%" />
+            </label>
+          </div>
+        ),
+      })
+    }
     // No sidebar control for tail position: it's already reachable by
     // dragging the tail handle directly on the canvas (onResizeTail, snaps
     // to the nearest of the 16 compass anchors), which is more direct than

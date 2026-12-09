@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bubbleCornerRadius, bubbleTailHeight, fontSizeAndOriginForBounds,
   getAnnotationLocalBounds, getBubbleBodyBox, getBubbleTailAnchors,
-  resolveTextColors, textPadding,
+  resolveTextColors, textFontFamilyCss, textPadding,
 } from '../annotations'
 import { text } from './fixtures'
 
@@ -124,5 +124,27 @@ describe('resolveTextColors', () => {
     // bgAuto with no explicit textColor keeps the created color.
     expect(resolveTextColors({ color: '#123456', bgAuto: true }))
       .toEqual({ bg: '#123456', text: '#FFFFFF' })
+  })
+})
+
+describe('custom text padding and font', () => {
+  it('textPadding takes a per-annotation fraction of the font size', () => {
+    expect(textPadding(20)).toBe(7)
+    expect(textPadding(20, 0)).toBe(0)
+    expect(textPadding(20, 1)).toBe(20)
+  })
+
+  it('a box grows by twice the padding, and a resize solves for the same padding', () => {
+    const base = text({ id: 't', shape: 'box', text: 'x', fontSize: 20 })
+    const wide = getAnnotationLocalBounds({ ...base, pad: 1 })!
+    const none = getAnnotationLocalBounds({ ...base, pad: 0 })!
+    expect(wide.h - none.h).toBe(40)
+    const { fontSize } = fontSizeAndOriginForBounds('box', 1, wide, 1)
+    expect(fontSize).toBe(20)
+  })
+
+  it('textFontFamilyCss puts a chosen font ahead of the default stack', () => {
+    expect(textFontFamilyCss('Meiryo UI')).toBe('"Meiryo UI", "Inter", system-ui, sans-serif')
+    expect(textFontFamilyCss()).toBe('"Inter", system-ui, sans-serif')
   })
 })

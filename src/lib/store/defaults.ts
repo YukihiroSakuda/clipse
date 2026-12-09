@@ -77,6 +77,14 @@ export interface ToolDefaultsSlice {
   textBgAuto: boolean
   setTextBgAuto: (v: boolean) => void
 
+  /** Font family new text is created with (a CSS family name). */
+  textFont: string
+  setTextFont: (f: string) => void
+
+  /** Box/bubble padding of new text, as a fraction of the font size. */
+  textPad: number
+  setTextPad: (p: number) => void
+
   // Multi-line text horizontal alignment
   textAlign: 'left' | 'center' | 'right'
   setTextAlign: (a: 'left' | 'center' | 'right') => void
@@ -255,6 +263,12 @@ export const createToolDefaults: StateCreator<AppState, [], [], ToolDefaultsSlic
 
   textBgAuto: persisted.textBgAuto ?? false,
   setTextBgAuto: (v) => set({ textBgAuto: v }),
+
+  textFont: persisted.textFont ?? 'Inter',
+  setTextFont: (f) => set({ textFont: f }),
+
+  textPad: persisted.textPad ?? 0.35,
+  setTextPad: (p) => set({ textPad: Math.max(0, Math.min(2, p)) }),
 
   textAlign: persisted.textAlign ?? 'left',
   setTextAlign: (a) => set({ textAlign: a }),

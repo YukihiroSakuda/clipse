@@ -49,6 +49,8 @@ export default function Editor() {
     textBgFill, setTextBgFill,
     textBgAuto, setTextBgAuto,
     textAlign,
+    textFont,
+    textPad,
     tailAnchor,
     blurStrength,
     eraseTolerance, setEraseTolerance,
@@ -1523,6 +1525,8 @@ export default function Editor() {
               textBgAuto={textBgAuto}
               tailAnchor={tailAnchor}
               textAlign={textAlign}
+              textFont={textFont}
+              textPad={textPad}
               blurStrength={blurStrength}
               eraseTolerance={eraseTolerance}
               eraseEffect={eraseEffect}

@@ -81,6 +81,8 @@ export function toolOptionValues(store: AppState, selection: ToolSelection) {
     fontSize: uniformType === 'text' && sel?.type === 'text' ? sel.fontSize : store.fontSize,
     textShape: uniformType === 'text' && sel?.type === 'text' ? sel.shape : store.textShape,
     bgFill: uniformType === 'text' && sel?.type === 'text' ? sel.bgFill ?? 'solid' : store.textBgFill,
+    textFont: uniformType === 'text' && sel?.type === 'text' ? sel.fontFamily ?? 'Inter' : store.textFont,
+    textPad: uniformType === 'text' && sel?.type === 'text' ? sel.pad ?? 0.35 : store.textPad,
     textAlign: uniformType === 'text' && sel?.type === 'text' ? sel.align ?? 'left' : store.textAlign,
 
     fillMode: (uniformType === 'rect' || uniformType === 'ellipse')
