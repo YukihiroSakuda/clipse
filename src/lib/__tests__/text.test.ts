@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bubbleCornerRadius, bubbleTailHeight, fontSizeAndOriginForBounds,
   getAnnotationLocalBounds, getBubbleBodyBox, getBubbleTailAnchors,
-  resolveTextColors, textFontFamilyCss, textPadding,
+  resolveTextColors, textFontFamilyCss, textPadding, textPaddingY,
 } from '../annotations'
 import { text } from './fixtures'
 
@@ -43,10 +43,10 @@ describe('fontSizeAndOriginForBounds', () => {
   })
 
   it('insets the origin by the padding for a box', () => {
-    const r = fontSizeAndOriginForBounds('box', 1, { x: 5, y: 7, h: 78 })
+    const r = fontSizeAndOriginForBounds('box', 1, { x: 5, y: 7, h: 54 })
     expect(r.fontSize).toBe(40)
     expect(r.x).toBe(5 + textPadding(40))
-    expect(r.y).toBe(7 + textPadding(40))
+    expect(r.y).toBe(7 + textPaddingY(40))
   })
 })
 
@@ -58,7 +58,7 @@ describe('getBubbleBodyBox', () => {
 
   it('is the pad-expanded text box, excluding the tail protrusion', () => {
     const body = getBubbleBodyBox(text({ id: 't', x: 10, y: 20, text: 'ab', fontSize: 40, shape: 'bubble' }))!
-    expect(body).toEqual({ x: -4, y: 6, w: 76, h: 78 })
+    expect(body).toEqual({ x: -4, y: 18, w: 76, h: 54 })
     // The annotation's own bounds are larger — they include the tail.
     const full = getAnnotationLocalBounds(text({ id: 't', x: 10, y: 20, text: 'ab', fontSize: 40, shape: 'bubble' }))!
     expect(full.h).toBeGreaterThan(body.h)
@@ -91,7 +91,7 @@ describe('getBubbleTailAnchors', () => {
 
 describe('bubbleCornerRadius', () => {
   it('is capped by the shorter half-side', () => {
-    expect(bubbleCornerRadius(40, 76, 78)).toBe(16)
+    expect(bubbleCornerRadius(40, 76, 78)).toBe(8.4)
     expect(bubbleCornerRadius(40, 10, 78)).toBe(5)
   })
 })
@@ -130,7 +130,8 @@ describe('resolveTextColors', () => {
 describe('custom text padding and font', () => {
   it('textPadding takes a per-annotation fraction of the font size', () => {
     expect(textPadding(20)).toBe(7)
-    expect(textPadding(20, 0)).toBe(0)
+    // Below MIN_TEXT_PAD (0.15) it is read as the minimum.
+    expect(textPadding(20, 0)).toBe(3)
     expect(textPadding(20, 1)).toBe(20)
   })
 
@@ -138,13 +139,31 @@ describe('custom text padding and font', () => {
     const base = text({ id: 't', shape: 'box', text: 'x', fontSize: 20 })
     const wide = getAnnotationLocalBounds({ ...base, pad: 1 })!
     const none = getAnnotationLocalBounds({ ...base, pad: 0 })!
-    expect(wide.h - none.h).toBe(40)
+    // Vertical padding is `pad` minus the line's own leading (TEXT_LEADING_EM), so it stays linear in pad.
+    expect(wide.h - none.h).toBe(34)
     const { fontSize } = fontSizeAndOriginForBounds('box', 1, wide, 1)
     expect(fontSize).toBe(20)
+  })
+
+  it('textPaddingY gives back the line leading, so pad reads the same on every side', () => {
+    expect(textPaddingY(40)).toBe(2)
+    expect(textPaddingY(20, 0.3)).toBe(0)
+    expect(textPaddingY(20, 0)).toBe(-3)
+    expect(textPaddingY(20, 1)).toBe(14)
   })
 
   it('textFontFamilyCss puts a chosen font ahead of the default stack', () => {
     expect(textFontFamilyCss('Meiryo UI')).toBe('"Meiryo UI", "Inter", system-ui, sans-serif')
     expect(textFontFamilyCss()).toBe('"Inter", system-ui, sans-serif')
+  })
+})
+
+describe('bubbleCornerRadius follows the padding', () => {
+  it('is 0.21em at the default padding and scales with it', () => {
+    expect(bubbleCornerRadius(40, 500, 500)).toBe(8.4)
+    expect(bubbleCornerRadius(40, 500, 500, 0.7)).toBe(16.8)
+    expect(bubbleCornerRadius(40, 500, 500, 0.15)).toBeCloseTo(3.6, 5)
+    // below the minimum padding it is read as the minimum
+    expect(bubbleCornerRadius(40, 500, 500, 0)).toBeCloseTo(3.6, 5)
   })
 })

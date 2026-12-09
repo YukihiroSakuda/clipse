@@ -5,7 +5,7 @@
 
 import { annotationPivot } from '../geometry'
 import { applyShadowOrGlow, getShadowStyle } from '../style'
-import { bubbleCornerRadius, bubbleTailHeight, bubbleTailPoints, resolveTextColors, textFontCss, textPadding } from '../text'
+import { bubbleCornerRadius, bubbleTailHeight, bubbleTailPoints, resolveTextColors, textFontCss, textPadding, textPaddingY } from '../text'
 import type { TextAnn } from '../types'
 import { paintShadowOutsideOnly } from './shared'
 import type { DrawEnv } from './env'
@@ -62,12 +62,13 @@ export function drawText(ctx: CanvasRenderingContext2D, ann: TextAnn, env: DrawE
     const { bg, text: textColor } = resolveTextColors(ann)
     const bgFill = ann.bgFill ?? 'solid'
     const pad = textPadding(fontSize, ann.pad)
+    const padY = textPaddingY(fontSize, ann.pad)
     const textH = lineH * lines.length
     const bx = x - pad
-    const by = y - pad
+    const by = y - padY
     const bw = textW + pad * 2
-    const bh = textH + pad * 2
-    const radius = bubbleCornerRadius(fontSize, bw, bh)
+    const bh = textH + padY * 2
+    const radius = bubbleCornerRadius(fontSize, bw, bh, ann.pad)
 
     // Body (rounded rect) and tail as separate path-builders — 'stroke'
     // (below) draws them differently (tail filled, body only outlined),

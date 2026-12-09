@@ -61,9 +61,9 @@ describe('getAnnotationLocalBounds', () => {
       .toEqual({ x: 10, y: 20, w: 48, h: 50 })
   })
 
-  it('expands a box text by textPadding on every side', () => {
+  it('expands a box text by textPadding sideways and textPaddingY above and below', () => {
     expect(getAnnotationLocalBounds(text({ id: 't', x: 10, y: 20, text: 'ab', fontSize: 40, shape: 'box' })))
-      .toEqual({ x: -4, y: 6, w: 76, h: 78 })
+      .toEqual({ x: -4, y: 18, w: 76, h: 54 })
   })
 })
 

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { bubbleTailHeight, makeId, textFontFamilyCss, textPadding } from '../../lib/annotations'
+import { bubbleTailHeight, makeId, textFontFamilyCss, textPadding, textPaddingY } from '../../lib/annotations'
 import type { Annotation, BubbleTailAnchor, TextAnn, TextBgFill, TextShape } from '../../lib/annotations'
 import { bubblePivotOrigin } from './geometry'
 import styles from '../AnnotationCanvas.module.css'
@@ -261,12 +261,15 @@ function buildStyles(
   const fsCss = Math.max(8, r.font * viewScale)
   const boxed = r.shape !== 'none'
   const padCss = boxed ? textPadding(r.font, r.pad) * viewScale : 0
+  // CSS padding can't be negative; the textarea is invisible, so it only has to
+  // put the caret where the canvas draws the text.
+  const padYCss = boxed ? Math.max(0, textPaddingY(r.font, r.pad) * viewScale) : 0
 
   const font: React.CSSProperties = {
     fontSize: fsCss,
     fontFamily: textFontFamilyCss(r.fontFamily),
     lineHeight: 1.25,
-    padding: boxed ? padCss : undefined,
+    padding: boxed ? `${padYCss}px ${padCss}px` : undefined,
     // Harmless on the hidden measurer too: it holds one line in a
     // shrink-to-fit box, which has no slack for alignment to act on.
     textAlign: r.align,
@@ -327,7 +330,7 @@ function buildStyles(
   const wrap: React.CSSProperties = {
     position: 'absolute',
     zIndex: 10,
-    transform: (boxed ? `translate(${-padCss}px, ${-padCss}px)` : 'translate(-5px, -3px)')
+    transform: (boxed ? `translate(${-padCss}px, ${-padYCss}px)` : 'translate(-5px, -3px)')
       + (r.rotation ? ` rotate(${r.rotation}deg)` : ''),
     // The committed annotation pivots on its *bounds* center. For plain and
     // boxed text that's the textarea's own center (the default origin); a

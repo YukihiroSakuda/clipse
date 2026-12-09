@@ -1329,14 +1329,14 @@ export default function ToolOptionsPanel({
             <label className={styles.fontSizeLabel} title="Space between text and box edge (% of font size)">
               <input
                 type="range"
-                min={0}
-                max={100}
+                min={15}
+                max={50}
                 step={1}
                 value={Math.round(textPad * 100)}
                 onChange={(e) => opt.textPad(Number(e.target.value) / 100)}
                 className={styles.fontSizeRange}
               />
-              <NumField value={Math.round(textPad * 100)} min={0} max={100} onCommit={(v) => opt.textPad(v / 100)} suffix="%" />
+              <NumField value={Math.round(textPad * 100)} min={15} max={50} onCommit={(v) => opt.textPad(v / 100)} suffix="%" />
             </label>
           </div>
         ),

@@ -21,7 +21,7 @@ export { onEmbeddedImageLoad, getEmbeddedImage, loadEmbeddedImage, decodeEmbedde
 export { floodFillColorMask, traceMaskContour } from './mask'
 export type { ContourLoop } from './mask'
 export {
-  BUBBLE_TAIL_ANCHORS, bubbleCornerRadius, bubbleTailPoints, textPadding, bubbleTailHeight,
+  BUBBLE_TAIL_ANCHORS, bubbleCornerRadius, MIN_TEXT_PAD, bubbleTailPoints, textPadding, textPaddingY, bubbleTailHeight,
   DEFAULT_TEXT_PAD, DEFAULT_FONT_FAMILY, TEXT_FONTS, textFontFamilyCss, textFontCss,
   resolveTextColors, fontSizeAndOriginForBounds, getBubbleBodyBox,
 } from './text'

@@ -77,7 +77,7 @@ export function computeHandlePositions(
       // furthest from the box and reads most directly as "grab the tail".
       const body = getBubbleBodyBox(ann)
       if (body) {
-        const radius = bubbleCornerRadius(ann.fontSize, body.w, body.h)
+        const radius = bubbleCornerRadius(ann.fontSize, body.w, body.h, ann.pad)
         const tailH = bubbleTailHeight(ann.fontSize)
         let apex = bubbleTailPoints(ann.tailAnchor ?? 's3', body.x, body.y, body.w, body.h, tailH, radius)[1]
         if (rot) apex = rotatePoint(apex.x, apex.y, local.x + local.w / 2, local.y + local.h / 2, rot)

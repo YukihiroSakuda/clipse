@@ -12,13 +12,18 @@ export const BUBBLE_TAIL_ANCHORS: BubbleTailAnchor[] = [
   'w1', 'w2', 'w3', 'w4',
 ]
 
+/** Corner radius as a share of the padding. Lower = squarer. */
+const BUBBLE_RADIUS_PER_PAD = 0.6
+
 /** A bubble's corner radius (image px) — same formula the draw function
  *  uses. Tail anchors need this to stay off the rounded corners: a point
  *  computed from the box's flat rectangle geometry near a corner can land
  *  outside the *actual* (rounded) outline, leaving a visible gap between
  *  the tail's base and the body it's meant to touch. */
-export function bubbleCornerRadius(fontSize: number, bw: number, bh: number): number {
-  return Math.min(fontSize * 0.4, bw / 2, bh / 2)
+export function bubbleCornerRadius(fontSize: number, bw: number, bh: number, pad: number = DEFAULT_TEXT_PAD): number {
+  // Follows the padding (0.21em at the default 0.35), so a tighter box gets
+  // tighter corners instead of corners wider than its own margin.
+  return Math.min(fontSize * clampTextPad(pad) * BUBBLE_RADIUS_PER_PAD, bw / 2, bh / 2)
 }
 
 /** Every tail anchor sits on exactly one edge (never a corner), so its
@@ -113,7 +118,30 @@ function getMeasureCtx(): CanvasRenderingContext2D | null {
 
 /** Padding (image px) between the text and the box/bubble background edge. */
 export function textPadding(fontSize: number, pad: number = DEFAULT_TEXT_PAD): number {
-  return Math.round(fontSize * pad)
+  return Math.round(fontSize * clampTextPad(pad))
+}
+
+/** How much of the line box's own leading sits between the line edge and
+ *  the visible glyphs, as a fraction of the font size. A line is
+ *  `fontSize * 1.25` tall but the glyphs fill well under that, so the same
+ *  padding on all four sides *looks* wider above and below than at the
+ *  sides. The vertical padding gives this back, so `pad` reads as the
+ *  distance from the visible text to the box edge on every side. */
+export const TEXT_LEADING_EM = 0.3
+
+/** Vertical counterpart of `textPadding` — see `TEXT_LEADING_EM`. Goes
+ *  negative below that pad on purpose: the box then sits inside the line box,
+ *  around the glyphs, rather than stopping shrinking while the sides still do. */
+export function textPaddingY(fontSize: number, pad: number = DEFAULT_TEXT_PAD): number {
+  return Math.round(fontSize * (clampTextPad(pad) - TEXT_LEADING_EM))
+}
+
+/** The least padding offered (as a fraction of the font size). Older
+ *  annotations saved below it are read as this. */
+export const MIN_TEXT_PAD = 0.15
+
+export function clampTextPad(pad: number): number {
+  return Math.max(MIN_TEXT_PAD, pad)
 }
 
 /** Default box/bubble padding, as a fraction of the font size. */
@@ -221,11 +249,11 @@ export function fontSizeAndOriginForBounds(
     return { fontSize, x: b.x, y: b.y }
   }
   // Continuous approximation of textPadding/bubbleTailHeight (their Math.round
-  // is sub-pixel noise at this scale) — h = fontSize * (1.25*lines + 2*0.35 + tailRatio).
+  // is sub-pixel noise at this scale) — h = fontSize * (1.25*lines + 2*padY + tailRatio).
   const tailRatio = shape === 'bubble' ? 0.45 : 0
-  const fontSize = Math.max(8, Math.round(b.h / (1.25 * lineCount + 2 * padEm + tailRatio)))
-  const pad = textPadding(fontSize, padEm)
-  return { fontSize, x: b.x + pad, y: b.y + pad }
+  const padYEm = clampTextPad(padEm) - TEXT_LEADING_EM
+  const fontSize = Math.max(8, Math.round(b.h / Math.max(0.5, 1.25 * lineCount + 2 * padYEm + tailRatio)))
+  return { fontSize, x: b.x + textPadding(fontSize, padEm), y: b.y + textPaddingY(fontSize, padEm) }
 }
 
 /**
@@ -248,7 +276,8 @@ export function getBubbleBodyBox(ann: TextAnn): { x: number; y: number; w: numbe
       })()
     : Math.max(...lines.map((l) => l.length)) * ann.fontSize * 0.6
   const pad = textPadding(ann.fontSize, ann.pad)
-  return { x: ann.x - pad, y: ann.y - pad, w: textW + pad * 2, h: textH + pad * 2 }
+  const padY = textPaddingY(ann.fontSize, ann.pad)
+  return { x: ann.x - pad, y: ann.y - padY, w: textW + pad * 2, h: textH + padY * 2 }
 }
 
 export function measureTextBounds(ann: TextAnn): { x: number; y: number; w: number; h: number } {
@@ -271,7 +300,8 @@ export function measureTextBounds(ann: TextAnn): { x: number; y: number; w: numb
 
   if (ann.shape === 'box') {
     const pad = textPadding(ann.fontSize, ann.pad)
-    return { x: ann.x - pad, y: ann.y - pad, w: textW + pad * 2, h: textH + pad * 2 }
+    const padY = textPaddingY(ann.fontSize, ann.pad)
+    return { x: ann.x - pad, y: ann.y - padY, w: textW + pad * 2, h: textH + padY * 2 }
   }
   return { x: ann.x, y: ann.y, w: textW, h: textH }
 }
